@@ -1,15 +1,15 @@
-# TabOrbit v1.4.0 RC
+# TabOrbit v1.5.0 RC
 
 ## Install or upgrade
 
 - **New unpacked install:** Verify the ZIP's SHA-256, extract the ZIP, and open your browser's Extensions page. Enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`.
 - **Existing unpacked install:** Keep a copy of your previous ZIP. Replace the files in the existing extension folder and reload its existing entry on the Extensions page. Do not uninstall first or move the folder if you want to retain the existing extension identity and preferences.
-- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC adds optional Stage title access; the required permissions are unchanged.
+- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC changes the interface, not the permissions or settings format.
 - This ZIP is not a store installer. See [release notes](RELEASE-NOTES.md) for what was and was not checked.
 
 ## Quick start
 
-Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, automatic new-tab placement, new centred tab, undo, or full Settings. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
+Left-click the toolbar icon for Stage, a new centred tab, pause, move or Undo. Right-click opens Chrome’s own extension menu. Use **Settings → Arrangement** for focus delay, centre tolerance and other defaults. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
 
 To move the current tab without changing your arrangement, use **Front**, **Centre**, or **Back** under **Move this tab once**. The action works while automation is paused and respects pinned tabs and group boundaries.
 
@@ -29,7 +29,7 @@ In full Settings, set **New tab position** for ordinary foreground tabs. Under *
 
 ## Set a rule for one window or pause for 15 minutes
 
-Use **Automatic arrangement in this window** in the popup to override the default or leave that window untouched by automation. Manual moves and Undo still work. The override lasts until you close that window or restart the browser.
+Use **This window → Arrangement for this window** in the popup to override the default or leave that window untouched by automation. Manual moves and Undo still work. The override lasts until you close that window or restart the browser.
 
 **Pause for 15 minutes** pauses automatic behaviour across windows. The popup shows the expiry and offers **End timed pause**. Automation resumes on the next eligible event after expiry unless manual pause remains on. The timer survives a worker restart but ends when the browser restarts.
 
@@ -37,7 +37,7 @@ Use **Automatic arrangement in this window** in the popup to override the defaul
 
 Use Undo in the popup or **Alt+Shift+U**. It can reverse a whole Strict Recency rearrangement and remembers up to eight recent actions in the current window, for up to 10 minutes while the worker is alive. A changed tab order or group boundary can make an old action unsafe to undo.
 
-Open **Automatic placement** in the popup to see why the current tab did or didn’t move. **Check again** refreshes it, and **No recent decision** means TabOrbit has no reliable reason for this tab.
+Open **This window → Why did this tab move?** in the popup to see why the current tab did or didn’t move. **Check again** refreshes it, and **No recent decision** means TabOrbit has no reliable reason for this tab.
 
 ## Run a demo with Stage
 

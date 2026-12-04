@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const defaults={paused:false,mode:'centre',centreStyle:'stable',delaySeconds:2,deadZone:1,smartNew:true};let saved={...defaults},queue=Promise.resolve();
+const defaults={paused:false};let saved={...defaults},queue=Promise.resolve();
 const timedPauseKey='timedPauseUntil', pauseDuration=15*60*1000;
 let pauseUntil=0,pauseTimer=null,pauseWrite=Promise.resolve(),pauseRevision=0;
 function renderTimedPause(){
@@ -21,8 +21,12 @@ function changeTimedPause(){
   }).catch(e=>{$('status').textContent=String(e);});
   return pauseWrite;
 }
-function preview(){$('duration').textContent=Number($('delay').value).toFixed(1)+' s';$('tolerance').textContent='±'+$('zone').value+' tabs';}
-function render(){$('pause').textContent=saved.paused?'Resume TabOrbit':'Pause TabOrbit';$('mode').value=saved.mode==='centre'?saved.centreStyle:saved.mode;$('delay').value=saved.delaySeconds;$('zone').value=saved.deadZone;$('smart').checked=saved.smartNew;preview();renderTimedPause();}
+function render(){
+  const pause=$('pause');
+  pause.textContent=saved.paused?'Resume TabOrbit':'Pause TabOrbit';
+  pause.setAttribute?.('aria-pressed',String(saved.paused));
+  renderTimedPause();
+}
 function commit(patch){queue=queue.then(async()=>{const change=Object.fromEntries(Object.entries(patch).filter(([k,v])=>saved[k]!==v));if(Object.keys(change).length){await chrome.storage.sync.set(change);Object.assign(saved,change);}}).catch(e=>{$('status').textContent=String(e)});}
 const movementReasonText=Object.freeze({
   stage:'Automatic placement is paused while Stage is on in this window.',
@@ -200,4 +204,37 @@ async function initStage(){
   if(chrome.permissions?.contains)titleAccess=await chrome.permissions.contains(permission).catch(()=>false);
   await run('state');
 }
-async function init(){saved=await chrome.storage.sync.get(defaults);render();initStage().catch(()=>$('stage-status').textContent='Stage is unavailable.');initWindowRule().catch(e=>$('status').textContent=String(e));$('pause').onclick=()=>commit({paused:!saved.paused});$('mode').onchange=()=>{const v=$('mode').value;commit(v==='left'||v==='right'?{mode:v}:{mode:'centre',centreStyle:v});};for(const [id,key] of [['delay','delaySeconds'],['zone','deadZone']]){$(id).oninput=preview;$(id).onchange=()=>commit({[key]:Number($(id).value)});}$('smart').onchange=()=>commit({smartNew:$('smart').checked});$('options').onclick=()=>chrome.runtime.openOptionsPage();for(const [id,position] of [['move-front','left'],['move-centre','centre'],['move-back','right']])$(id).onclick=()=>moveOnce(position);for(const id of ['undo','new'])$(id).onclick=async()=>{try{const r=await chrome.runtime.sendMessage({action:id});$('status').textContent=r?.ok?(id==='undo'?'Action undone. '+r.remaining+' remaining.':'Request processed; movement depends on eligibility.'):r?.error||'Unavailable';if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();}catch(e){$('status').textContent=String(e)}};chrome.storage.onChanged.addListener((c,a)=>{if(a==='session'&&Object.hasOwn(c,timedPauseKey)){pauseRevision++;pauseUntil=c[timedPauseKey].newValue??0;renderTimedPause();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();return;}if(a!=='sync')return;for(const k of Object.keys(c))if(k in defaults)saved[k]=c[k].newValue??defaults[k];render();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();});if(document.querySelector?.('#refresh-movement-reason')){$('refresh-movement-reason').onclick=refreshMovementReason;chrome.tabs?.onActivated?.addListener(refreshMovementReason);chrome.windows?.onFocusChanged?.addListener(refreshMovementReason);refreshMovementReason();}$('timed-pause').onclick=changeTimedPause;const revision=pauseRevision;const initial=await chrome.storage.session?.get(timedPauseKey);if(revision===pauseRevision){pauseUntil=initial?.[timedPauseKey]??0;renderTimedPause();}}init().catch(e=>$('status').textContent=String(e));
+async function init(){
+  saved=await chrome.storage.sync.get(defaults);
+  render();
+  initStage().catch(()=>$('stage-status').textContent='Stage is unavailable.');
+  initWindowRule().catch(e=>$('status').textContent=String(e));
+  $('pause').onclick=()=>commit({paused:!saved.paused});
+  $('timed-pause').onclick=changeTimedPause;
+  $('options').onclick=()=>chrome.runtime.openOptionsPage();
+  for(const [id,position] of [['move-front','left'],['move-centre','centre'],['move-back','right']])$(id).onclick=()=>moveOnce(position);
+  for(const id of ['undo','new'])$(id).onclick=async()=>{
+    try{
+      const r=await chrome.runtime.sendMessage({action:id});
+      $('status').textContent=r?.ok?(id==='undo'?'Action undone. '+r.remaining+' remaining.':'New tab requested.'):r?.error||'Unavailable';
+      if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
+    }catch(e){$('status').textContent=String(e);}
+  };
+  chrome.storage.onChanged.addListener((changes,area)=>{
+    if(area==='session'&&Object.hasOwn(changes,timedPauseKey)){
+      pauseRevision++;pauseUntil=changes[timedPauseKey].newValue??0;renderTimedPause();
+    }else if(area==='sync'&&Object.hasOwn(changes,'paused')){
+      saved.paused=changes.paused.newValue??defaults.paused;render();
+    }else return;
+    if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
+  });
+  if(document.querySelector?.('#refresh-movement-reason')){
+    $('refresh-movement-reason').onclick=refreshMovementReason;
+    chrome.tabs?.onActivated?.addListener(refreshMovementReason);
+    chrome.windows?.onFocusChanged?.addListener(refreshMovementReason);
+    refreshMovementReason();
+  }
+  const revision=pauseRevision,initial=await chrome.storage.session?.get(timedPauseKey);
+  if(revision===pauseRevision){pauseUntil=initial?.[timedPauseKey]??0;renderTimedPause();}
+}
+init().catch(e=>$('status').textContent=String(e));

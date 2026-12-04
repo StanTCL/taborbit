@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8');
+const popup=read('popup.html'), settings=read('options.html'), css=read('ui.css');
+const ids=html=>[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+for(const [page,html] of [['popup',popup],['settings',settings]]){
+ const all=ids(html);
+ assert.equal(new Set(all).size,all.length,page+' IDs must be unique');
+ assert.match(html,/<link rel="stylesheet" href="ui\.css">/);
+ assert.doesNotMatch(html,/<(?:script|link)[^>]*(?:src|href)="https?:/);
+ for(const [,refs] of html.matchAll(/aria-(?:describedby|labelledby)="([^"]+)"/g))
+  for(const ref of refs.split(/\s+/))assert.ok(all.includes(ref),page+' missing ARIA target '+ref);
+}
+for(const id of ['new','pause','timed-pause','stage-controls','move-front','move-centre','move-back','undo','window-rule','movement-reason','options'])
+ assert.ok(ids(popup).includes(id),'toolbar missing '+id);
+const opts=read('options.js');
+const start=opts.split('\n')[0];
+const defaults=vm.runInNewContext(start+';Object.keys(defaults)');
+for(const id of defaults){assert.ok(ids(settings).includes(id),'setting unreachable: '+id);assert.ok(!ids(popup).includes(id),'setting duplicated: '+id);}
+for(const id of ['exportBackup','backupFile','restoreBackup','reset','shortcut-list'])assert.ok(ids(settings).includes(id));
+for(const [,id] of settings.matchAll(/href="#([^"]+)"/g))assert.ok(ids(settings).includes(id),'bad jump link '+id);
+assert.match(css,/prefers-color-scheme:dark/);
+assert.match(css,/forced-colors:active/);
+assert.match(css,/prefers-reduced-motion/);
+assert.match(css,/:focus-visible/);
+assert.doesNotMatch(css,/@import|url\(/);
+const manifest=JSON.parse(read('manifest.json'));
+assert.equal(manifest.options_ui.open_in_tab,true);
+assert.deepEqual(manifest.permissions,['storage']);
+assert.deepEqual(manifest.optional_permissions,['tabs']);
+assert.match(read('.github/workflows/private-test-package.yml'),/"ui\.css"/);
+console.log('UI surfaces: all actions and settings reachable; glass and access fallbacks packaged.');
