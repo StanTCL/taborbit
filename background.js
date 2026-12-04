@@ -28,7 +28,10 @@ function cancel(){generation++;clearTimeout(timer);timer=null;}
 async function schedule(tabId,windowId){
   cancel(); const token=generation;
   const s=await settings(); if(s.paused||token!==generation||Date.now()<startupUntil)return;
-  const marker=fresh.get(tabId); const created=marker&&Date.now()-marker.at<3000?marker:null;
+  const marker=fresh.get(tabId);
+  // Coalesced focus events must not reclassify a placed foreground tab as an ordinary visit.
+  if(s.smartNew&&marker?.handled)return;
+  const created=marker&&Date.now()-marker.at<3000?marker:null;
   const immediate=!!created&&s.smartNew&&s.instantNew;
   const delay=immediate?0:Number(s.delaySeconds); timer=setTimeout(()=>{
     enqueue(()=>visit(tabId,windowId,token,s.smartNew?created:null));
@@ -53,7 +56,9 @@ async function visit(id,w,token,created=null){
   const [s,tabs]=await Promise.all([settings(),chrome.tabs.query({windowId:w})]);
   tabs.sort((a,b)=>a.index-b.index); const active=tabs.find(t=>t.id===id);
   if(!active||active.pinned||(s.skipGrouped&&active.groupId!==-1)||!await valid(id,w,token))return;
-  fresh.delete(id);
+  if(s.smartNew&&fresh.get(id)?.handled)return;
+  const finishNew=()=>{if(created&&fresh.get(id)===created)created.handled=true;};
+  if(!created)fresh.delete(id);
   if(!created&&Date.now()-(lastMove.get(id)||0)<Math.max(0,Number(s.cooldownSeconds)||0)*1000)return;
   let recent=[id];
   if(s.mode==='centre'&&['adaptive','strict'].includes(s.centreStyle)){
@@ -75,7 +80,7 @@ async function visit(id,w,token,created=null){
     try{await chrome.storage.session.set({[key]:stats});}catch(e){report(e);}
   }
   if(created||s.mode!=='centre'||s.centreStyle!=='strict'){
-    if(created&&s.newPlacement==='native')return;
+    if(created&&s.newPlacement==='native'){finishNew();return;}
     const mode=created&&s.newPlacement==='centre'?'centre':s.mode;
     const useSmart=created?smartNew:smartCentre;
     let target;
@@ -83,7 +88,7 @@ async function visit(id,w,token,created=null){
     else if(useSmart)target=smartTarget(ids,id,stats,Date.now(),s.deadZone,s.clusterSize);
     else if(!created&&mode==='centre'&&s.centreStyle==='adaptive')target=adaptiveTarget(ids,id,recent,s.deadZone,s.clusterSize);
     else target=stableTarget(ids,id,mode,s.deadZone);
-    if(target<0||ids[target]===id)return;
+    if(target<0||ids[target]===id){finishNew();return;}
     for(let retry=0;retry<10;retry++){
       if(!await valid(id,w,token))return;
       const now=(await chrome.tabs.query({windowId:w})).sort((a,b)=>a.index-b.index);
@@ -91,7 +96,7 @@ async function visit(id,w,token,created=null){
       const p=segment(now,current);
       if(p[0]?.index!==start||p.length!==ids.length||p.some((t,j)=>t.id!==ids[j]))return;
       if(!await valid(id,w,token))return;
-      try{await moveOwned(id,start+target,w);return;}
+      try{await moveOwned(id,start+target,w);finishNew();return;}
       catch(e){if(!/cannot be edited|dragging/i.test(String(e)))throw e;await new Promise(r=>setTimeout(r,250));}
     }
     return;
