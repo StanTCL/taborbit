@@ -24,6 +24,11 @@ async function undo(){
 }
 const report=e=>console.warn("TabOrbit:",e);
 const settings=()=>chrome.storage.sync.get(DEFAULTS);
+const timedPauseKey='timedPauseUntil';
+function isTimedPause(until,now=Date.now()){return Number.isFinite(until)&&until>now;}
+async function timedPauseDeadline(){
+  return (await chrome.storage.session.get(timedPauseKey))[timedPauseKey];
+}
 // Post-close focus is opt-in. Use only this worker's observed tab IDs and event order.
 const closeVisits=new Map(), closePlans=new Map();
 let closeMode='browser',closeSettingsEpoch=0;
@@ -75,12 +80,12 @@ async function applyCloseFocus(plan){
   try{
     if(!validPlan()||target===successor)return;
     if(await plan.snapshot!==successor||!validPlan())return;
-    const [window,current,chosen,s]=await Promise.all([
+    const [window,current,chosen,s,pauseUntil]=await Promise.all([
       chrome.windows.get(w),chrome.tabs.query({windowId:w,active:true}),
-      chrome.tabs.get(target),settings()
+      chrome.tabs.get(target),settings(),timedPauseDeadline()
     ]);
     if(!validPlan()||!window.focused||current.length!==1||current[0].id!==successor||
-      chosen?.id!==target||chosen.windowId!==w||s.paused||s.closeFocus!==mode)return;
+      chosen?.id!==target||chosen.windowId!==w||s.paused||isTimedPause(pauseUntil)||s.closeFocus!==mode)return;
     closePlans.delete(w);
     const observed=closeVisits.get(w),previous=observed.recent;
     // A transient browser successor is not a visit when we actually redirect it.
@@ -93,7 +98,7 @@ async function applyCloseFocus(plan){
 function cancel(){generation++;clearTimeout(timer);timer=null;}
 async function schedule(tabId,windowId){
   cancel(); const token=generation;
-  const s=await settings(); if(s.paused||token!==generation||Date.now()<startupUntil)return;
+  const [s,pauseUntil]=await Promise.all([settings(),timedPauseDeadline()]); if(s.paused||isTimedPause(pauseUntil)||token!==generation||Date.now()<startupUntil)return;
   const marker=fresh.get(tabId);
   // Coalesced focus events must not reclassify a placed foreground tab as an ordinary visit.
   if(s.smartNew&&marker?.handled)return;
@@ -105,8 +110,8 @@ async function schedule(tabId,windowId){
 }
 async function valid(id,w,token){
   if(token!==generation)return false;
-  try { const [tab,win,s]=await Promise.all([chrome.tabs.get(id),chrome.windows.get(w),settings()]);
-    return token===generation&&Date.now()>=startupUntil&&!s.paused&&(!s.manualProtect||(manual.get(id)||0)<=Date.now())&&tab.active&&!tab.pinned&&tab.windowId===w&&win.focused;
+  try { const [tab,win,s,pauseUntil]=await Promise.all([chrome.tabs.get(id),chrome.windows.get(w),settings(),timedPauseDeadline()]);
+    return token===generation&&Date.now()>=startupUntil&&!s.paused&&!isTimedPause(pauseUntil)&&(!s.manualProtect||(manual.get(id)||0)<=Date.now())&&tab.active&&!tab.pinned&&tab.windowId===w&&win.focused;
   }catch{return false;}
 }
 // Never cross group boundaries: ungrouped tabs are arranged within their contiguous segment.
@@ -232,7 +237,7 @@ chrome.tabs.onCreated.addListener(t=>{
   chrome.windows.get(t.windowId).then(win=>{if(win.focused)return current();else fresh.delete(t.id);}).catch(report);
 });
 async function createCentred(){
-  const s=await settings();const [active]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+  const [s,pauseUntil]=await Promise.all([settings(),timedPauseDeadline()]);const [active]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
   if(!active)return;const w=active.windowId;
   if(direct.has(w))return;direct.add(w);cancel();
   try{const tabs=(await chrome.tabs.query({windowId:w})).sort((a,b)=>a.index-b.index);
@@ -240,7 +245,7 @@ async function createCentred(){
     // Insert outside groups: prefer the active ungrouped segment, otherwise a safe boundary.
     const part=!active.pinned&&active.groupId===-1?segment(tabs,active):[];
     const index=part.length?part[0].index+Math.ceil(part.length/2):tabs.length;
-    const t=await chrome.tabs.create({windowId:w,active:true,index:s.paused?tabs.length:index}); if(t?.id!==undefined){directIds.set(t.id,Date.now());if(directIds.size>64)directIds.delete(directIds.keys().next().value);}
+    const t=await chrome.tabs.create({windowId:w,active:true,index:(s.paused||isTimedPause(pauseUntil))?tabs.length:index}); if(t?.id!==undefined){directIds.set(t.id,Date.now());if(directIds.size>64)directIds.delete(directIds.keys().next().value);}
   }finally{direct.delete(w);}
 }
 // Ignore activations in background windows (e.g. scripted tab creation).
@@ -257,7 +262,7 @@ async function badge(){const s=await settings();await chrome.action.setBadgeText
 async function toggle(){const s=await settings();await chrome.storage.sync.set({paused:!s.paused});}
 chrome.action.onClicked.addListener(()=>toggle().catch(report));
 chrome.commands.onCommand.addListener(c=>{if(c==='toggle-pause')toggle().catch(report);if(c==='new-centred-tab'){cancel();enqueue(createCentred);}if(c==='undo-move')undo().catch(report);});
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==='sync'&&changes.closeFocus){closeSettingsEpoch++;setCloseMode(changes.closeFocus.newValue);}if(area==='sync'&&Object.keys(changes).some(k=>k in DEFAULTS)){badge().catch(report);current();}});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'&&Object.hasOwn(changes,timedPauseKey)){cancel();closePlans.clear();return;}if(area==='sync'&&changes.closeFocus){closeSettingsEpoch++;setCloseMode(changes.closeFocus.newValue);}if(area==='sync'&&Object.keys(changes).some(k=>k in DEFAULTS)){badge().catch(report);current();}});
 chrome.runtime.onInstalled.addListener(()=>{badge().catch(report);current();});
 chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel();badge().catch(report);});
 chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
