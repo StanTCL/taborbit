@@ -1,4 +1,4 @@
-# TabOrbit v0.9.13 RC
+# TabOrbit v0.9.14 RC
 
 ## Install or upgrade
 
@@ -22,3 +22,7 @@ The RC ZIP includes a full offline feature guide in `docs/FEATURES.md` and a ver
 ## Back up or restore settings
 
 Open full Settings, then **Settings backup**. Use **Export settings** to save a local JSON file. To restore, choose that file, wait for validation and select **Restore settings**. Only valid preferences in the file are applied; other preferences stay as they were. Tabs and browsing history are not included.
+
+## A different position for tabs opened from another tab
+
+In full Settings, set **New tab position** for ordinary foreground tabs. Under **Tabs with an opener**, keep the default or pick a different position for tabs the browser links to an opener. TabOrbit does not inspect page URLs and cannot identify every creation source.
