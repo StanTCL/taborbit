@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v0.9.12 RC.** Private release candidate, not a public store release.
+**Current branch: v0.9.13 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -65,6 +65,7 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 - **Toolbar popup:** Pause/resume, switch arrangement mode, change focus duration and tolerance, toggle smart new tabs, open a centred tab, undo a move, or open full Settings.
 - **Pause/resume:** Also available in Settings and via `Alt+Shift+R`. The toolbar badge shows **OFF** while paused. Shortcut bindings can be changed at `chrome://extensions/shortcuts`.
 - **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, after-close focus, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.
+- **Settings backup:** Export or restore your preferences with a local JSON file. Backups do not contain tabs, URLs, or browsing history. Review the backup before selecting **Restore settings**.
 - **Browser-managed settings:** Popup and Options share preferences through the browser’s extension settings storage.
 - **Minimal data and permissions:** The Manifest V3 extension requests only `storage`. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
 - **Short-lived focus state:** Adaptive and Strict use browser-session recency. Smart Focus keeps up to 128 scored tabs per window in browser-session storage. It survives a worker restart in the same browser session and clears when the window closes.

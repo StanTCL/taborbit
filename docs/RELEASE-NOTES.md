@@ -1,4 +1,9 @@
-# 0.9.12 RC (private candidate)
+# 0.9.13 RC (private candidate)
+
+- Added local settings export and explicit restore under Settings. The backup contains only supported preferences, never tabs, page titles, URLs, or browsing activity. Invalid backups do not change settings.
+- Includes one-shot movement and optional after-close focus from v0.9.12. No public release.
+
+## 0.9.12 RC (private candidate)
 
 - Added opt-in **After closing a tab** focus: Browser default, Last used tab in this window, or Opener when known.
 - Retains the **Front / Centre / Back** one-shot controls and existing automatic arrangement modes.
