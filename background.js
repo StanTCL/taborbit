@@ -128,13 +128,31 @@ function stageSummary(state,live){
     canPrev:state.active&&state.tabs.slice(0,index).some(id=>live.has(id)),
     canNext:state.active&&state.tabs.slice(index+1).some(id=>live.has(id))};
 }
-function stageAction(action,expectedWindow,requestedTabs,includeChoices=false){
+// The native toolbar can report the browser as unfocused while keeping its popup open.
+function isToolbarPopup(sender){
+  return !sender.tab&&(!sender.documentLifecycle||sender.documentLifecycle==='active')&&
+    typeof chrome.runtime.getURL==='function'&&sender.url===chrome.runtime.getURL('popup.html');
+}
+async function isBoundWindow(id,fromToolbar=false){
+  if(!Number.isInteger(id)||id<0)return false;
+  try{
+    const window=await chrome.windows.get(id);
+    if(fromToolbar&&window.type!=='normal')return false;
+    if(window.focused)return true;
+    if(!fromToolbar||!chrome.windows.getLastFocused)return false;
+    const last=await chrome.windows.getLastFocused({windowTypes:['normal']});
+    return last?.type==='normal'&&last.id===id;
+  }catch{return false;}
+}
+function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fromToolbar=false){
   if(!STAGE_ACTIONS.has(action))return Promise.resolve({ok:false,error:'Unknown Stage command.'});
   return enqueue(async()=>{
     try{
-      const [origin]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+      // A verified popup may use its own normal browser window, never a different window.
+      const bound=fromToolbar&&Number.isInteger(expectedWindow)&&expectedWindow>=0;
+      const [origin]=await chrome.tabs.query(bound?{active:true,windowId:expectedWindow}:{active:true,lastFocusedWindow:true});
       const w=origin?.windowId;
-      if(!Number.isInteger(w)||(expectedWindow!==undefined&&expectedWindow!==w)||!(await chrome.windows.get(w)).focused)
+      if(!Number.isInteger(w)||(expectedWindow!==undefined&&expectedWindow!==w)||!await isBoundWindow(w,bound))
         return {ok:false,error:'Open Stage in the window you want to present.'};
       const [state,rows]=await Promise.all([readStage(w),chrome.tabs.query({windowId:w})]);
       const choices=rows.filter(t=>t.windowId===w&&Number.isInteger(t.id)&&t.id>=0).sort((a,b)=>a.index-b.index)
@@ -190,15 +208,15 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false){
       }
       // Do not override a selection made while this request was being prepared.
       const token=generation;
-      const [win,active,target]=await Promise.all([chrome.windows.get(w),chrome.tabs.query({windowId:w,active:true}),chrome.tabs.get(next.cursor)]);
-      if(token!==generation||!win.focused||active.length!==1||active[0].id!==origin.id||target.id!==next.cursor||target.windowId!==w)
+      const [eligible,active,target]=await Promise.all([isBoundWindow(w,bound),chrome.tabs.query({windowId:w,active:true}),chrome.tabs.get(next.cursor)]);
+      if(token!==generation||!eligible||active.length!==1||active[0].id!==origin.id||target.id!==next.cursor||target.windowId!==w)
         return fail('The active window or tab changed. Try again.');
       if(action==='stage-start'){
         cancel();closePlans.delete(w);closeVisits.delete(w);
         await chrome.storage.session.set({[stageKey(w)]:next});
         // Recheck after saving: activation could have changed while storage was pending.
-        const [focused,selected]=await Promise.all([chrome.windows.get(w),chrome.tabs.query({windowId:w,active:true})]);
-        if(!focused.focused||selected.length!==1||selected[0].id!==origin.id){
+        const [eligible,selected]=await Promise.all([isBoundWindow(w,bound),chrome.tabs.query({windowId:w,active:true})]);
+        if(!eligible||selected.length!==1||selected[0].id!==origin.id){
           await chrome.storage.session.set({[stageKey(w)]:state});
           return fail('The active window or tab changed. Try again.');
         }
@@ -233,19 +251,14 @@ async function windowSettings(w){
   if(rule==='left'||rule==='right')return {...s,mode:rule};
   return {...s,mode:'centre',centreStyle:rule};
 }
-async function permittedRuleWindow(w){
-  if(!Number.isInteger(w)||w<0)return false;
-  try{return Boolean((await chrome.windows.get(w)).focused);}
-  catch{return false;}
-}
-async function windowRuleMessage(msg){
+async function windowRuleMessage(msg,fromToolbar=false){
   const w=msg.windowId;
-  if(!await permittedRuleWindow(w))return {ok:false,error:'The popup window is no longer focused.'};
+  if(!await isBoundWindow(w,fromToolbar))return {ok:false,error:'The popup window is no longer focused.'};
   if(msg.action==='read-window-rule')return {ok:true,rule:await readWindowRule(w)};
   if(!WINDOW_RULES.has(msg.rule))return {ok:false,error:'Unknown window rule.'};
   return enqueue(async()=>{
     try{
-      if(!await permittedRuleWindow(w))return {ok:false,error:'The popup window is no longer focused.'};
+      if(!await isBoundWindow(w,fromToolbar))return {ok:false,error:'The popup window is no longer focused.'};
       cancel();
       closePlans.delete(w);
       const key=windowRuleKey(w);
@@ -536,12 +549,12 @@ chrome.runtime.onInstalled.addListener(()=>{badge().catch(report);current();});
 chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel();badge().catch(report);});
 chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   if(sender.id!==chrome.runtime.id)return;
-  const position=msg?.position;
-  const task=STAGE_ACTIONS.has(msg?.action)?()=>stageAction(msg.action,msg.windowId,msg.tabs,true):
+  const position=msg?.position,fromToolbar=isToolbarPopup(sender);
+  const task=STAGE_ACTIONS.has(msg?.action)?()=>stageAction(msg.action,msg.windowId,msg.tabs,true,fromToolbar):
     msg?.action==='movement-reason'?describeCurrentMovement:
     msg?.action==='undo'?undo:
     msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:
-    ['read-window-rule','set-window-rule'].includes(msg?.action)?()=>windowRuleMessage(msg):
+    ['read-window-rule','set-window-rule'].includes(msg?.action)?()=>windowRuleMessage(msg,fromToolbar):
     msg?.action==='move'&&['left','centre','right'].includes(position)?()=>moveActiveOnce(position):null;
   if(!task)return;
   Promise.resolve().then(task).then(result=>respond(result??{ok:true}),e=>respond({ok:false,error:String(e)}));

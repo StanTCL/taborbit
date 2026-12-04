@@ -2,7 +2,7 @@ name: Private TabOrbit test package
 
 on:
   pull_request:
-    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc', 'work/front-back-placement', 'work/one-shot-active-tab', 'release/v0.9.11-rc-one-shot', 'release/v0.9.12-rc-after-close', 'work/settings-backup', 'work/opener-placement', 'review/v1-readiness', 'release/v1.0.0-rc', 'release/v1.1.0-rc', 'release/v1.2.0-rc', 'release/v1.3.0-rc-stage', 'release/v1.4.0-rc-stage-ux', 'release/v1.5.0-rc-glass', 'release/v1.6.0-rc-glass-refinement']
+    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc', 'work/front-back-placement', 'work/one-shot-active-tab', 'release/v0.9.11-rc-one-shot', 'release/v0.9.12-rc-after-close', 'work/settings-backup', 'work/opener-placement', 'review/v1-readiness', 'release/v1.0.0-rc', 'release/v1.1.0-rc', 'release/v1.2.0-rc', 'release/v1.3.0-rc-stage', 'release/v1.4.0-rc-stage-ux', 'release/v1.5.0-rc-glass', 'release/v1.6.0-rc-glass-refinement', 'release/v1.7.0-rc-monochrome']
 
 permissions:
   contents: read

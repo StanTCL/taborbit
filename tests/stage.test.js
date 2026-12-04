@@ -5,14 +5,15 @@ const stub={addListener(){}};
 function fixture(){
   const session={}, events={}, moves=[], updates=[], timers=new Map();
   const event=n=>({addListener:f=>events[n]=f});
-  let focused=1,seq=0,ctx;
+  let focused=1,lastFocused=1,seq=0,ctx;
+  const popup='chrome-extension://self/popup.html';
   const prefs={mode:'right',delaySeconds:0,deadZone:0,cooldownSeconds:0,manualProtect:false};
   const windows=new Map([1,2].map(w=>[w,Array.from({length:5},(_,i)=>({id:w*100+i,windowId:w,index:i,active:i===0,pinned:false,groupId:-1}))]));
   const find=id=>{for(const row of windows.values()){const t=row.find(tab=>tab.id===id);if(t)return t;}throw Error('missing tab');};
   const select=id=>{const t=find(id);for(const x of windows.get(t.windowId))x.active=x===t;events.activate({tabId:id,windowId:t.windowId});};
   const chrome={
     tabs:{get:async id=>({...find(id)}),query:async q=>{
-      const rows=q.lastFocusedWindow?[windows.get(focused)??[]]:q.windowId?[windows.get(q.windowId)??[]]:[...windows.values()];
+      const rows=q.lastFocusedWindow?[windows.get(lastFocused)??[]]:q.windowId?[windows.get(q.windowId)??[]]:[...windows.values()];
       return rows.flat().filter(t=>!q.active||t.active).map(t=>({...t}));
     },create:async({windowId,index})=>{
       const row=windows.get(windowId),tab={id:900,windowId,index,pinned:false,groupId:-1,active:true};
@@ -21,27 +22,28 @@ function fixture(){
     },update:async(id,patch)=>{assert.deepEqual(Object.keys(patch),['active']);assert.equal(patch.active,true);updates.push(id);select(id);return {...find(id)};},
     move:async(id,{index})=>{const t=find(id),row=windows.get(t.windowId),from=t.index;moves.push(id);row.splice(index,0,row.splice(from,1)[0]);row.forEach((x,i)=>x.index=i);events.moved(id,{windowId:t.windowId,fromIndex:from,toIndex:index});},
     onActivated:event('activate'),onCreated:event('create'),onMoved:event('moved'),onRemoved:event('remove')},
-    windows:{get:async w=>{if(!windows.has(w))throw Error('missing window');return {focused:w===focused};},WINDOW_ID_NONE:-1,onFocusChanged:event('focus'),onRemoved:event('windowRemoved')},
+    windows:{get:async w=>{if(!windows.has(w))throw Error('missing window');return {id:w,type:'normal',focused:w===focused};},getLastFocused:async()=>({id:lastFocused,type:'normal'}),WINDOW_ID_NONE:-1,onFocusChanged:event('focus'),onRemoved:event('windowRemoved')},
     storage:{sync:{get:async d=>({...d,...prefs}),set:async()=>{throw Error('Stage must not write sync storage');}},
       session:{get:async k=>({[k]:session[k]}),set:async x=>Object.assign(session,x),remove:async keys=>[].concat(keys).forEach(k=>delete session[k])},
       onChanged:event('settings')},
     action:{onClicked:stub,setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{},setTitle:async()=>{}},
-    runtime:{id:'self',onInstalled:stub,onStartup:stub,onMessage:event('message')},commands:{onCommand:event('command')},
+    runtime:{id:'self',getURL:path=>'chrome-extension://self/'+path,onInstalled:stub,onStartup:stub,onMessage:event('message')},commands:{onCommand:event('command')},
   };
   function launch(){timers.clear();ctx=vm.createContext({chrome,console,setTimeout:f=>(timers.set(++seq,f),seq),clearTimeout:id=>timers.delete(id)});
     ctx.importScripts=path=>vm.runInContext(fs.readFileSync(path,'utf8'),ctx);vm.runInContext(fs.readFileSync('background.js','utf8'),ctx);}
   launch();
   return {session,windows,moves,updates,find,
-    active:()=>windows.get(focused).find(t=>t.active).id,
+    active:()=>windows.get(lastFocused).find(t=>t.active).id,
     activate:async id=>{select(id);await settle();},
-    focus:async w=>{focused=w;events.focus(w);await settle();},
+    focus:async w=>{focused=w;if(w>=0)lastFocused=w;events.focus(w);await settle();},
     fire:async()=>{for(const [id,f] of [...timers])if(timers.delete(id))f();await settle();},
     restart:async()=>{launch();await settle();},
     command:async c=>{events.command(c);await settle();},
     close:async id=>{const tab=find(id),row=windows.get(tab.windowId);row.splice(tab.index,1);row.forEach((t,i)=>t.index=i);
       if(tab.active)row[0].active=true;events.remove(id,{windowId:tab.windowId,isWindowClosing:false});await settle();},
     closeWindow:async w=>{windows.delete(w);events.windowRemoved(w);await settle();},
-    message:(action,windowId=focused,sender='self',tabs)=>new Promise(resolve=>{if(!events.message({action,windowId,tabs},{id:sender},resolve))resolve(undefined);})
+    message:(action,windowId=focused,sender='self',tabs)=>new Promise(resolve=>{if(!events.message({action,windowId,tabs},{id:sender},resolve))resolve(undefined);}),
+    popup:(action,windowId=1,params={},sender={url:popup})=>new Promise(resolve=>{if(!events.message({action,windowId,...params},{id:'self',...sender},resolve))resolve(undefined);})
   };
 }
 (async()=>{
@@ -105,6 +107,24 @@ function fixture(){
   await editor.close(103);
   assert.equal((await edit([104,103])).ok,false,'stale editor cannot store closed IDs');
   assert.equal((await edit([104])).ok,true);
+  const unfocused=fixture();
+  await unfocused.focus(-1);
+  assert.equal((await unfocused.message('stage-state',1)).ok,false,'unverified sender cannot bypass focus');
+  assert.equal((await unfocused.popup('stage-state',1,{}, {url:'chrome-extension://self/options.html'})).ok,false);
+  assert.equal((await unfocused.popup('stage-state',1,{}, {url:'chrome-extension://self/popup.html',tab:{id:100}})).ok,false);
+  assert.equal((await unfocused.popup('stage-state',1)).ok,true,'toolbar may edit its own last-focused window');
+  assert.equal((await unfocused.popup('read-window-rule',1)).ok,true);
+  assert.equal((await unfocused.popup('set-window-rule',1,{rule:'untouched'})).ok,true);
+  assert.equal((await unfocused.popup('set-window-rule',2,{rule:'right'})).ok,false,'cannot change another window');
+  assert.equal((await unfocused.popup('stage-set-queue',1,{tabs:[101,100]})).ok,true);
+  assert.equal((await unfocused.popup('stage-start',1)).ok,true,'starting Stage during popup focus loss works');
+  assert.equal(unfocused.active(),101);
+  await unfocused.command('stage-next');assert.equal(unfocused.active(),101,'hotkey no longer has focus and must not change tabs');
+  await unfocused.focus(2);
+  await unfocused.focus(-1);
+  assert.equal((await unfocused.popup('stage-return',1)).ok,false,'stale popup cannot retarget the older window');
+  assert.equal((await unfocused.popup('read-window-rule',1)).ok,false);
+  assert.equal(unfocused.active(),200);
   const html=fs.readFileSync('popup.html','utf8');
   for(const id of ['stage-controls','stage-add','stage-start','stage-next','stage-return','stage-prev','stage-end','stage-clear'])assert.ok(html.includes('id="'+id+'"'));
   const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));

@@ -112,7 +112,7 @@ async function initStage(){
     for(const name of actions)$('stage-'+name).disabled=!valid||busy||
       ({add:active||result?.available>=32,start:active||!result?.available,prev:!result?.canPrev,next:!result?.canNext,
       return:!active||!result?.currentAvailable,end:!active,clear:active||!result?.total})[name];
-    if(!valid){progress.textContent='Stage is unavailable in this window.';return;}
+    if(!valid){progress.textContent=result?.error||'Stage is unavailable in this window.';return;}
     const byId=new Map(result.choices.map(t=>[t.id,t]));
     const liveQueue=result.queue.filter(id=>byId.has(id));
     const format=id=>byId.has(id)?labelFor(byId.get(id)):'Tab unavailable';
@@ -184,7 +184,7 @@ async function initStage(){
     for(const name of actions)$('stage-'+name).disabled=true;
     try{
       const response=await request(action,tabs);
-      if(Number.isInteger(response?.total))result=response;
+      if(Number.isInteger(response?.total)||action==='state')result=response;
       status.textContent=response?.error||response?.message||'';
       if(!response&&action!=='state')status.textContent='Stage did not respond. Try reopening TabOrbit.';
     }catch{status.textContent='Stage is unavailable. Reopen TabOrbit and try again.';}

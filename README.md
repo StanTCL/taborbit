@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.7.0 RC.** Private release candidate, not a public store release.
+**Current branch: v1.7.1 RC.** Private release candidate, not a public store release.
 
 ## Features
 
