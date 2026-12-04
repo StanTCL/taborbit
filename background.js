@@ -51,6 +51,37 @@ function segment(tabs,active){
   while(b+1<tabs.length&&!tabs[b+1].pinned&&tabs[b+1].groupId===-1)b++;
   return tabs.slice(a,b+1);
 }
+// Explicit popup commands move one tab without changing the automatic arrangement.
+function moveActiveOnce(position){
+  cancel(); const token=generation;
+  return enqueue(async()=>{
+    try{
+      const [active]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+      if(!active||token!==generation)return {ok:false,error:'No active tab to move.'};
+      if(active.pinned)return {ok:false,error:'Pinned tabs are protected.'};
+      const w=active.windowId;
+      const [tabs,win,s,current]=await Promise.all([
+        chrome.tabs.query({windowId:w}),chrome.windows.get(w),settings(),chrome.tabs.get(active.id)
+      ]);
+      tabs.sort((a,b)=>a.index-b.index);
+      const tab=tabs.find(t=>t.id===active.id);
+      if(token!==generation||!win.focused||!tab||tab.pinned||!current.active||
+        current.windowId!==w||current.groupId!==tab.groupId||current.index!==tab.index)
+        return {ok:false,error:'The active tab changed. Try again.'};
+      if(s.skipGrouped&&tab.groupId!==-1)return {ok:false,error:'Grouped tabs are protected by your settings.'};
+      const eligible=segment(tabs,tab);
+      const offset=stableTarget(eligible.map(t=>t.id),tab.id,position,0);
+      if(offset<0)return {ok:false,error:'No safe position is available.'};
+      const to=eligible[offset].index;
+      if(to===tab.index)return {ok:true,moved:false};
+      await moveOwned(tab.id,to,w);
+      bounded(manual,tab.id,Date.now()+30000);
+      return {ok:true,moved:true};
+    }catch{
+      return {ok:false,error:'Could not move the active tab. Try again.'};
+    }
+  });
+}
 async function visit(id,w,token,created=null){
   if(!await valid(id,w,token))return;
   const [s,tabs]=await Promise.all([settings(),chrome.tabs.query({windowId:w})]);
@@ -160,4 +191,13 @@ chrome.commands.onCommand.addListener(c=>{if(c==='toggle-pause')toggle().catch(r
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='sync'&&Object.keys(changes).some(k=>k in DEFAULTS)){badge().catch(report);current();}});
 chrome.runtime.onInstalled.addListener(()=>{badge().catch(report);current();});
 chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel();badge().catch(report);});
-chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{if(sender.id!==chrome.runtime.id)return;const task=msg?.action==='undo'?undo:msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:null;if(!task)return;Promise.resolve().then(task).then(()=>respond({ok:true}),e=>respond({ok:false,error:String(e)}));return true;});
+chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
+  if(sender.id!==chrome.runtime.id)return;
+  const position=msg?.position;
+  const task=msg?.action==='undo'?undo:
+    msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:
+    msg?.action==='move'&&['left','centre','right'].includes(position)?()=>moveActiveOnce(position):null;
+  if(!task)return;
+  Promise.resolve().then(task).then(result=>respond(result??{ok:true}),e=>respond({ok:false,error:String(e)}));
+  return true;
+});
