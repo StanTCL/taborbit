@@ -1,4 +1,4 @@
-const defaults={mode:'centre',delaySeconds:2,clusterSize:9,skipGrouped:false,paused:false,centreStyle:'stable',deadZone:1,smartNew:true,newPlacement:'centre',instantNew:true,manualProtect:true,cooldownSeconds:3};
+const defaults={mode:'centre',delaySeconds:2,clusterSize:9,skipGrouped:false,paused:false,centreStyle:'stable',deadZone:1,smartNew:true,newPlacement:'centre',instantNew:true,manualProtect:true,cooldownSeconds:3,closeFocus:'browser'};
 const $=id=>document.getElementById(id);
 let saved={...defaults}, writes=Promise.resolve();
 const clamp=(v,max,step,fallback)=>{const n=Number(v);return Number.isFinite(n)&&String(v).trim()!==''?Math.round(Math.max(0,Math.min(max,n))/step)*step:fallback;};
