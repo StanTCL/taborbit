@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.0.0 RC.** Private release candidate, not a public store release.
+**Current branch: v1.1.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -63,6 +63,8 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 
 ### Controls, preferences and privacy
 
+- **Per-window rules:** Choose **Automatic arrangement in this window** in the popup to inherit the default, choose a mode, or disable automatic placement for that window. Rules last until the window closes or the browser restarts. Manual moves and Undo remain available.
+- **Timed pause:** Select **Pause for 15 minutes** to temporarily stop automatic movement and focus changes across windows. The popup shows the expiry and lets you end the pause early. The separate manual pause stays in effect until you turn it off.
 - **Toolbar popup:** Pause/resume, switch arrangement mode, change focus duration and tolerance, toggle smart new tabs, open a centred tab, undo a move, or open full Settings.
 - **Pause/resume:** Also available in Settings and via `Alt+Shift+R`. The toolbar badge shows **OFF** while paused. Shortcut bindings can be changed at `chrome://extensions/shortcuts`.
 - **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, after-close focus, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.
