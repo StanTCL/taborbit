@@ -4,22 +4,107 @@ let generation=0,timer=null,queue=Promise.resolve();
 const fresh=new Map(),direct=new Set(),directIds=new Map();
 const manual=new Map(),lastMove=new Map(),expected=new Map(),undoByWindow=new Map();
 let startupUntil=0;
+// Only a single decision for the current focus generation; never persisted.
+let movementDecision=null;
+function noteMovementDecision(id,w,token,reason){
+  if(token===generation)movementDecision={id,w,token,reason};
+}
+async function describeCurrentMovement(){
+  const ok=reason=>({ok:true,reason});
+  const token=generation;
+  try{
+    const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(!tab)return ok('unknown');
+    const w=tab.windowId;
+    const [live,win,s,pauseUntil]=await Promise.all([chrome.tabs.get(tab.id),chrome.windows.get(w),windowSettings(w),timedPauseDeadline()]);
+    if(token!==generation||!win.focused||!live.active||live.windowId!==w)return ok('unknown');
+    if(s.paused)return ok('paused');
+    if(isTimedPause(pauseUntil))return ok('timed-pause');
+    if(s.leaveWindowUntouched)return ok('window-untouched');
+    if(live.pinned)return ok('pinned');
+    if(s.skipGrouped&&live.groupId!==-1)return ok('grouped');
+    if(Date.now()<startupUntil)return ok('startup');
+    if(s.manualProtect&&(manual.get(live.id)||0)>Date.now())return ok('manual');
+    const d=movementDecision;
+    return ok(d?.token===token&&d.id===live.id&&d.w===w?d.reason||'unknown':'unknown');
+  }catch{return ok('unknown');}
+}
 function bounded(map,key,value){map.set(key,value);if(map.size>512)map.delete(map.keys().next().value);}
-async function moveOwned(id,index,w){
-  const t=await chrome.tabs.get(id); if(t.index===index)return;
+const UNDO_DEPTH=8, UNDO_MAX_WINDOWS=64, UNDO_MAX_TABS=128, UNDO_TTL_MS=10*60*1000;
+async function moveOwned(id,index,w,guard,canMove){
+  const t=await chrome.tabs.get(id);
+  if(!canMove()||t.windowId!==w||t.pinned||t.groupId!==guard.groupId||t.index!==guard.index||t.index===index)return false;
   bounded(expected,id,{index,until:Date.now()+2000});
   try{await chrome.tabs.move(id,{index});}catch(e){expected.delete(id);throw e;}
   bounded(lastMove,id,Date.now());
-  bounded(undoByWindow,w,{id,from:t.index,to:index,group:t.groupId});
+  return true;
 }
 function enqueue(fn){queue=queue.catch(report).then(fn).catch(report);return queue;}
+function boundary(t){return t?[t.id,t.groupId,Boolean(t.pinned)].join(':'):null;}
+function captureUndo(tabs,part){
+  if(!part.length||part.length>UNDO_MAX_TABS)return null;
+  const start=part[0].index, groupId=part[0].groupId;
+  if(part.some((t,i)=>t.index!==start+i||t.pinned||t.groupId!==groupId))return null;
+  return {start,groupId,at:Date.now(),left:boundary(tabs[start-1]),
+    right:boundary(tabs[start+part.length]),after:part.map(t=>t.id),steps:[]};
+}
+function recordStep(entry,id,from,to){
+  if(!entry)return;
+  entry.steps.push({id,from,to});
+  entry.after.splice(to-entry.start,0,entry.after.splice(from-entry.start,1)[0]);
+}
+function rememberUndo(w,entry){
+  if(!entry){undoByWindow.delete(w);return;}
+  if(!entry.steps.length)return;
+  const history=(undoByWindow.get(w)||[]).filter(item=>Date.now()-item.at<UNDO_TTL_MS);
+  history.push(entry);
+  undoByWindow.delete(w);undoByWindow.set(w,history.slice(-UNDO_DEPTH));
+  if(undoByWindow.size>UNDO_MAX_WINDOWS)undoByWindow.delete(undoByWindow.keys().next().value);
+}
+function rememberSingle(w,tabs,part,id,from,to){
+  const entry=captureUndo(tabs,part);recordStep(entry,id,from,to);rememberUndo(w,entry);
+}
+function matchesUndo(tabs,part,entry){
+  return part.length===entry.after.length&&part.every((t,i)=>
+    t.index===entry.start+i&&t.id===entry.after[i]&&!t.pinned&&t.groupId===entry.groupId)&&
+    boundary(tabs[entry.start-1])===entry.left&&
+    boundary(tabs[entry.start+part.length])===entry.right;
+}
 async function undo(){
   cancel();const token=generation;
-  return enqueue(async()=>{const [a]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(!a||token!==generation||!(await chrome.windows.get(a.windowId)).focused)return;
-    const u=undoByWindow.get(a.windowId);if(!u)return;
-    const tabs=(await chrome.tabs.query({windowId:a.windowId})).sort((x,y)=>x.index-y.index),t=tabs.find(x=>x.id===u.id);
-    if(!t||t.pinned||t.groupId!==u.group||t.index!==u.to||!segment(tabs,t).some(x=>x.index===u.from)||token!==generation){undoByWindow.delete(a.windowId);return;}
-    await moveOwned(t.id,u.from,a.windowId);undoByWindow.delete(a.windowId);bounded(manual,t.id,Date.now()+30000);
+  return enqueue(async()=>{
+    let undone=0;
+    const interruption=()=>({ok:false,undone,error:undone?
+      'Undo stopped after a partial reversal because tabs or focus changed.':
+      'Undo stopped because tabs or focus changed.'});
+    try{
+      const [active]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+      if(!active||token!==generation)return interruption();
+      const w=active.windowId,history=undoByWindow.get(w),entry=history?.at(-1);
+      if(!entry||Date.now()-entry.at>=UNDO_TTL_MS){
+        undoByWindow.delete(w);
+        return {ok:false,error:'No recent move can be undone in this window.'};
+      }
+      while(entry.steps.length){
+        const [tabs,win,s]=await Promise.all([chrome.tabs.query({windowId:w}),chrome.windows.get(w),settings()]);
+        if(token!==generation||!win.focused||undoByWindow.get(w)!==history)return interruption();
+        tabs.sort((a,b)=>a.index-b.index);
+        const step=entry.steps.at(-1),tab=tabs.find(t=>t.id===step.id);
+        if(!tab||tab.index!==step.to||!matchesUndo(tabs,segment(tabs,tab),entry)){
+          undoByWindow.delete(w);
+          return {ok:false,undone,error:'Tab order or group boundaries changed. Undo history was cleared for this window.'};
+        }
+        if(s.skipGrouped&&tab.groupId!==-1)return {ok:false,undone,error:'Grouped tabs are protected by your settings.'};
+        if(!await moveOwned(step.id,step.from,w,tab,()=>token===generation&&undoByWindow.get(w)===history))return interruption();
+        entry.after.splice(step.from-entry.start,0,entry.after.splice(step.to-entry.start,1)[0]);
+        entry.steps.pop();undone++;
+        bounded(manual,step.id,Date.now()+30000);
+      }
+      if(undoByWindow.get(w)===history){history.pop();if(!history.length)undoByWindow.delete(w);}
+      return {ok:true,undone,remaining:history.length};
+    }catch(e){
+      report(e);
+      return {ok:false,undone,error:undone?'Undo stopped after a partial reversal.':'Could not undo the last move. Try again.'};
+    }
   });
 }
 const report=e=>console.warn("TabOrbit:",e);
@@ -144,9 +229,12 @@ async function schedule(tabId,windowId){
   if(s.smartNew&&marker?.handled)return;
   const created=marker&&Date.now()-marker.at<3000?marker:null;
   const immediate=!!created&&s.smartNew&&s.instantNew;
-  const delay=immediate?0:Number(s.delaySeconds); timer=setTimeout(()=>{
+  const delay=immediate?0:Number(s.delaySeconds);
+  const wait=Math.min(10,Math.max(0,Number.isFinite(delay)?delay:2))*1000;
+  if(wait>0)noteMovementDecision(tabId,windowId,token,'waiting');
+  timer=setTimeout(()=>{
     enqueue(()=>visit(tabId,windowId,token,s.smartNew?created:null));
-  },Math.min(10,Math.max(0,Number.isFinite(delay)?delay:2))*1000);
+  },wait);
 }
 async function valid(id,w,token){
   if(token!==generation)return false;
@@ -185,7 +273,8 @@ function moveActiveOnce(position){
       if(offset<0)return {ok:false,error:'No safe position is available.'};
       const to=eligible[offset].index;
       if(to===tab.index)return {ok:true,moved:false};
-      await moveOwned(tab.id,to,w);
+      if(!await moveOwned(tab.id,to,w,tab,()=>token===generation))return {ok:false,error:'The active tab changed. Try again.'};
+      if(token===generation)rememberSingle(w,tabs,eligible,tab.id,tab.index,to);
       bounded(manual,tab.id,Date.now()+30000);
       return {ok:true,moved:true};
     }catch{
@@ -194,6 +283,7 @@ function moveActiveOnce(position){
   });
 }
 async function visit(id,w,token,created=null){
+  noteMovementDecision(id,w,token,null);
   if(!await valid(id,w,token))return;
   const [s,tabs]=await Promise.all([windowSettings(w),chrome.tabs.query({windowId:w})]);
   tabs.sort((a,b)=>a.index-b.index); const active=tabs.find(t=>t.id===id);
@@ -201,7 +291,9 @@ async function visit(id,w,token,created=null){
   if(s.smartNew&&fresh.get(id)?.handled)return;
   const finishNew=()=>{if(created&&fresh.get(id)===created)created.handled=true;};
   if(!created)fresh.delete(id);
-  if(!created&&Date.now()-(lastMove.get(id)||0)<Math.max(0,Number(s.cooldownSeconds)||0)*1000)return;
+  if(!created&&Date.now()-(lastMove.get(id)||0)<Math.max(0,Number(s.cooldownSeconds)||0)*1000){
+    noteMovementDecision(id,w,token,'cooldown');return;
+  }
   let recent=[id];
   if(s.mode==='centre'&&['adaptive','strict'].includes(s.centreStyle)){
     const key='recent_'+w, live=new Set(tabs.map(t=>t.id));
@@ -224,16 +316,23 @@ async function visit(id,w,token,created=null){
     try{await chrome.storage.session.set({[key]:stats});}catch(e){report(e);}
   }
   if(created||s.mode!=='centre'||s.centreStyle!=='strict'){
-    if(created&&placement==='native'){finishNew();return;}
+    if(created&&placement==='native'){noteMovementDecision(id,w,token,'native');finishNew();return;}
     const edgeOrCentre=created&&['left','right','centre'].includes(placement);
     const mode=edgeOrCentre?placement:s.mode;
     const useSmart=created?s.smartNew&&placement==='smart':smartCentre;
     let target;
-    if(created&&placement==='adjacent'&&ids.includes(created.parent))target=adjacentTarget(ids,id,created.parent);
+    const besideOpener=created&&placement==='adjacent'&&ids.includes(created.parent);
+    if(besideOpener)target=adjacentTarget(ids,id,created.parent);
     else if(useSmart)target=smartTarget(ids,id,stats,Date.now(),s.deadZone,s.clusterSize);
     else if(!created&&mode==='centre'&&s.centreStyle==='adaptive')target=adaptiveTarget(ids,id,recent,s.deadZone,s.clusterSize);
     else target=stableTarget(ids,id,mode,s.deadZone);
-    if(target<0||ids[target]===id){finishNew();return;}
+    if(target<0||ids[target]===id){
+      if(target>=0){
+        const centreInRange=!besideOpener&&!useSmart&&mode==='centre'&&stableTarget(ids,id,mode,s.deadZone)===ids.indexOf(id);
+        noteMovementDecision(id,w,token,centreInRange?'tolerance':'position');
+      }
+      finishNew();return;
+    }
     for(let retry=0;retry<10;retry++){
       if(!await valid(id,w,token))return;
       const now=(await chrome.tabs.query({windowId:w})).sort((a,b)=>a.index-b.index);
@@ -241,7 +340,14 @@ async function visit(id,w,token,created=null){
       const p=segment(now,current);
       if(p[0]?.index!==start||p.length!==ids.length||p.some((t,j)=>t.id!==ids[j]))return;
       if(!await valid(id,w,token))return;
-      try{await moveOwned(id,start+target,w);finishNew();return;}
+      try{
+        const to=start+target;
+        if(await moveOwned(id,to,w,current,()=>token===generation)&&token===generation){
+          rememberSingle(w,now,p,id,current.index,to);
+          noteMovementDecision(id,w,token,'moved');
+        }
+        finishNew();return;
+      }
       catch(e){if(!/cannot be edited|dragging/i.test(String(e)))throw e;await new Promise(r=>setTimeout(r,250));}
     }
     return;
@@ -249,23 +355,37 @@ async function visit(id,w,token,created=null){
   let desired;
   if(s.mode==='centre') desired=arrange(ids,recent,'centre',Number(s.clusterSize)||0);
   else desired=s.mode==='left'?[id,...ids.filter(x=>x!==id)]:[...ids.filter(x=>x!==id),id];
-  // Move only mismatched entries; revalidate current focus and live structure before every move.
-  for(let i=0;i<desired.length;i++){
-    if(ids[i]===desired[i])continue;
-    if(s.manualProtect&&ids.some(x=>(manual.get(x)||0)>Date.now()))return;
-    let moved=false;
-    for(let retry=0;retry<10;retry++){
-      if(!await valid(id,w,token))return;
-      const now=(await chrome.tabs.query({windowId:w})).sort((a,b)=>a.index-b.index);
-      const current=now.find(t=>t.id===id); if(!current)return;
-      const p=segment(now,current);
-      if(p[0]?.index!==start||p.length!==ids.length||p.some((t,j)=>t.id!==ids[j]))return;
-      if(!await valid(id,w,token))return;
-      try{await moveOwned(desired[i],start+i,w);moved=true;break;}
-      catch(e){if(!/cannot be edited|dragging/i.test(String(e)))throw e;await new Promise(r=>setTimeout(r,250));}
+  if(desired.every((value,index)=>value===ids[index]))noteMovementDecision(id,w,token,'position');
+  // Keep the entire Strict Recency reordering as one undoable transaction.
+  const entry=captureUndo(tabs,part);
+  let anyMoved=false;
+  try{
+    for(let i=0;i<desired.length;i++){
+      if(ids[i]===desired[i])continue;
+      if(s.manualProtect&&ids.some(x=>(manual.get(x)||0)>Date.now())){
+        noteMovementDecision(id,w,token,'manual-neighbour');return;
+      }
+      let moved=false;
+      for(let retry=0;retry<10;retry++){
+        if(!await valid(id,w,token))return;
+        const now=(await chrome.tabs.query({windowId:w})).sort((a,b)=>a.index-b.index);
+        const current=now.find(t=>t.id===id); if(!current)return;
+        const p=segment(now,current);
+        if(p[0]?.index!==start||p.length!==ids.length||p.some((t,j)=>t.id!==ids[j]))return;
+        if(!await valid(id,w,token))return;
+        const moving=p.find(t=>t.id===desired[i]);
+        const to=start+i;
+        try{
+          if(!await moveOwned(moving.id,to,w,moving,()=>token===generation))return;
+          recordStep(entry,moving.id,moving.index,to);
+          anyMoved=true;moved=true;break;
+        }catch(e){if(!/cannot be edited|dragging/i.test(String(e)))throw e;await new Promise(r=>setTimeout(r,250));}
+      }
+      if(!moved)return;
+      ids.splice(ids.indexOf(desired[i]),1);ids.splice(i,0,desired[i]);
     }
-    if(!moved)return;
-    ids.splice(ids.indexOf(desired[i]),1);ids.splice(i,0,desired[i]);
+  }finally{
+    if(anyMoved&&token===generation){rememberUndo(w,entry);noteMovementDecision(id,w,token,'rearranged');}
   }
 }
 // Only foreground creations qualify. A short-lived marker coalesces creation and activation.
@@ -308,7 +428,8 @@ chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel()
 chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   if(sender.id!==chrome.runtime.id)return;
   const position=msg?.position;
-  const task=msg?.action==='undo'?undo:
+  const task=msg?.action==='movement-reason'?describeCurrentMovement:
+    msg?.action==='undo'?undo:
     msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:
     ['read-window-rule','set-window-rule'].includes(msg?.action)?()=>windowRuleMessage(msg):
     msg?.action==='move'&&['left','centre','right'].includes(position)?()=>moveActiveOnce(position):null;

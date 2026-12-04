@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.1.0 RC.** Private release candidate, not a public store release.
+**Current branch: v1.2.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -59,12 +59,13 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 - **Startup grace period:** Best-effort 10-second pause in automatic movement on browser startup.
 - **Safe movement:** The extension checks that the active tab, window and tab segment are still eligible before moving. It can briefly retry if the browser is busy with a tab drag.
 - **Move this tab once:** Use **Front**, **Centre**, or **Back** in the toolbar to move just the current tab within its eligible section, without changing your arrangement. This explicit action also works while automation is paused and can be undone.
-- **Undo last move:** Restores the last eligible individual move in the current window via the popup or `Alt+Shift+U`. It does not undo a whole Strict Recency rearrangement. It skips moves that are no longer safe, and does not survive an extension-worker restart in this version.
+- **Better Undo:** Undo up to eight recent actions in the current window, including a whole Strict Recency rearrangement with one Undo. History expires after 10 minutes or a worker restart; Undo stops if tab order or group boundaries no longer match.
 
 ### Controls, preferences and privacy
 
 - **Per-window rules:** Choose **Automatic arrangement in this window** in the popup to inherit the default, choose a mode, or disable automatic placement for that window. Rules last until the window closes or the browser restarts. Manual moves and Undo remain available.
 - **Timed pause:** Select **Pause for 15 minutes** to temporarily stop automatic movement and focus changes across windows. The popup shows the expiry and lets you end the pause early. The separate manual pause stays in effect until you turn it off.
+- **Why a tab did or didn’t move:** The popup reports one current-tab reason, such as pinned, paused, opted-out window, or within centre tolerance. It never reads titles or URLs or keeps a history of these explanations.
 - **Toolbar popup:** Pause/resume, switch arrangement mode, change focus duration and tolerance, toggle smart new tabs, open a centred tab, undo a move, or open full Settings.
 - **Pause/resume:** Also available in Settings and via `Alt+Shift+R`. The toolbar badge shows **OFF** while paused. Shortcut bindings can be changed at `chrome://extensions/shortcuts`.
 - **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, after-close focus, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.

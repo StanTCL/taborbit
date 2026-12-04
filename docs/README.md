@@ -1,4 +1,4 @@
-# TabOrbit v1.1.0 RC
+# TabOrbit v1.2.0 RC
 
 ## Install or upgrade
 
@@ -15,7 +15,7 @@ To move the current tab without changing your arrangement, use **Front**, **Cent
 
 In Settings → **After closing a tab**, choose **Browser default** (default), **Last used tab in this window**, or **Opener when known**. This changes focus after you close the active tab; it never closes tabs itself. Background or window closes, ambiguous events, and later tab selections leave the browser in charge.
 
-Keyboard shortcuts: **Alt+Shift+R** pause/resume, **Alt+Shift+T** create a centred tab, **Alt+Shift+U** undo the last individual move. Pinned tabs are not moved. TabOrbit respects tab-group boundaries and only arranges the focused window. The browser controls tab strip scrolling and visible centring.
+Keyboard shortcuts: **Alt+Shift+R** pause/resume, **Alt+Shift+T** create a centred tab, **Alt+Shift+U** undo the last eligible action. Pinned tabs are not moved. TabOrbit respects tab-group boundaries and only arranges the focused window. The browser controls tab strip scrolling and visible centring.
 
 The RC ZIP includes a full offline feature guide in `docs/FEATURES.md` and a verified file inventory in `docs/BUILD-CONTENTS.json`. This package was checked without launching a browser.
 
@@ -32,3 +32,9 @@ In full Settings, set **New tab position** for ordinary foreground tabs. Under *
 Use **Automatic arrangement in this window** in the popup to override the default or leave that window untouched by automation. Manual moves and Undo still work. The override lasts until you close that window or restart the browser.
 
 **Pause for 15 minutes** pauses automatic behaviour across windows. The popup shows the expiry and offers **End timed pause**. Automation resumes on the next eligible event after expiry unless manual pause remains on. The timer survives a worker restart but ends when the browser restarts.
+
+## Undo a move or see why nothing moved
+
+Use Undo in the popup or **Alt+Shift+U**. It can reverse a whole Strict Recency rearrangement and remembers up to eight recent actions in the current window, for up to 10 minutes while the worker is alive. A changed tab order or group boundary can make an old action unsafe to undo.
+
+Open **Automatic placement** in the popup to see why the current tab did or didn’t move. **Check again** refreshes it, and **No recent decision** means TabOrbit has no reliable reason for this tab.
