@@ -8,8 +8,24 @@ TabOrbit is a Chromium extension that keeps recently used tabs near the centre, 
 | --- | --- |
 | **v0.9.0 Alpha on `main`** | This is the source you get from the default branch. See the [full alpha feature list](#features). |
 | **v1.0.0 RC, private** | [Download the private ZIP and checksum](https://github.com/StanTCL/taborbit/actions/runs/47337312617/artifacts/15841923450), or see the [full candidate feature guide](https://github.com/StanTCL/taborbit/blob/cf855a39675699b49f136b58b1161b16395bbb84/README.md). GitHub repository access is required. The candidate has not been merged or published. |
+| **v1.3.0 Stage RC, private** | [Download the private ZIP and checksum](https://github.com/StanTCL/taborbit/actions/runs/47363732497/artifacts/15854348737) or see the [Stage quick-start guide](https://github.com/StanTCL/taborbit/blob/110eb8701a91103124f7930b0f5ae85253b8c56c/docs/README.md). Adds session-only presentation queues and Back to Demo. |
 
 For the private RC, extract the ZIP, open your browser’s Extensions page, enable **Developer mode**, and use **Load unpacked** on the folder containing `manifest.json`. If upgrading an existing unpacked installation, keep a copy of the previous files, replace them in the **same folder**, and reload the existing extension entry instead of removing it. See the [RC install and rollback guide](https://github.com/StanTCL/taborbit/blob/cf855a39675699b49f136b58b1161b16395bbb84/docs/README.md).
+
+## Interactive previews
+
+[Open the private TabOrbit Feature Lab](https://taborbit-feature-lab.flowyreed256.chatgpt.site). These are click-through simulations of the private RCs, not live browser recordings. They do not read or change your real tabs. GitHub links open the simulations outside the README; access is restricted to the preview owner’s ChatGPT account.
+
+| Feature | What to try |
+| --- | --- |
+| [Stage](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#stage) | Queue sample tabs, step through a demo, go off-script, then select Back to Demo. |
+| [Tab arrangement and timing](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#arrange) | Try Stable Centre, Adaptive Centre, Strict Recency, Smart Focus, Front and Back, plus centre tolerance. |
+| [New-tab placement](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#newtabs) | Compare where ordinary new tabs and tabs with an opener land. |
+| [Per-window rules and pause](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#windows) | Give windows different rules, opt one out, and simulate a 15-minute pause expiring. |
+| [One-shot moves and Undo](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#undo) | Move one tab once or reverse a sample whole Strict Recency rearrangement. |
+| [After-close focus](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#afterclose) | Compare Browser default, Last used in this window, and Opener when known. |
+| [Safeguards and placement explanations](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#safeguards) | See why pinned, grouped, recently moved or inactive-window tabs stay put, and how delay and cooldown affect a move. |
+| [Settings backup and restore](https://taborbit-feature-lab.flowyreed256.chatgpt.site/#backup) | Preview the preferences-only JSON, change a setting, and restore it. |
 
 ## Features
 
@@ -86,4 +102,4 @@ See the [v1.0.0 RC release notes](https://github.com/StanTCL/taborbit/blob/cf855
 - [Historical v0.9.1 upgrade run](https://github.com/StanTCL/taborbit/actions/runs/47317176291) verified the extension ID and saved settings across a v0.9.0-to-v0.9.1 upgrade using Chromium. It is not browser validation of the 1.0 candidate.
 - [v0.9.0 Alpha notes](docs/ALPHA-0.9.0.md) describe the default-branch baseline.
 
-There is no public store release. The private 1.0.0 release candidate is available as an unpacked ZIP only.
+There is no public store release. Private release candidates are available as unpacked ZIPs only.
