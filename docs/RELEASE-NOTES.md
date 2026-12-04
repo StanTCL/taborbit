@@ -1,3 +1,8 @@
+# 1.7.1 RC (private candidate)
+
+- Keep Stage and per-window controls available when the toolbar popup temporarily changes the browser’s reported focus. The fallback is limited to a verified popup bound to the last active normal browser window; stale popups and hotkeys still cannot act across windows.
+- Show the actual Stage read error in the Stage panel. No permission or settings changes; no browser acceptance run or public release.
+
 # 1.7.0 RC (private candidate)
 
 - Switch both screens from glass to a monochrome, brutalist UI: bold headings, square controls, ruled panels and inverted navigation.
