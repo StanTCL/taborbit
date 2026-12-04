@@ -76,5 +76,56 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     assert page.evaluate(async_seen, [key, first]), "Smart Focus history was lost across restart"
     cdp.detach()
     print("Chromium: Smart Focus survived an actual extension worker stop and restart")
+
+    # Exercise actual API events; test only this disposable profile's blank tabs.
+    fixture = page.evaluate("""async () => {
+        const {windowId} = await chrome.tabs.getCurrent();
+        await chrome.storage.sync.set({paused:true});
+        const make = async (w, props = {}) =>
+            (await chrome.tabs.create({windowId:w, url:'about:blank', active:false, ...props})).id;
+        const pinned = await make(windowId, {pinned:true});
+        const grouped = [await make(windowId), await make(windowId)];
+        const group = await chrome.tabs.group({tabIds:grouped});
+        const target = await make(windowId);
+        const peers = [await make(windowId), await make(windowId)];
+        const other = await chrome.windows.create({focused:false, url:'about:blank'});
+        await make(other.id);
+        await make(other.id);
+        await chrome.windows.update(windowId, {focused:true});
+        const snapshot = async w => (await chrome.tabs.query({windowId:w}))
+            .sort((a,b) => a.index-b.index)
+            .map(t => ({id:t.id, pinned:t.pinned, group:t.groupId}));
+        const primary = await snapshot(windowId);
+        const secondary = await snapshot(other.id);
+        return {windowId, otherId:other.id, pinned, grouped, group, target, peers, primary, secondary};
+    }""")
+    assert fixture["primary"][0] == {"id": fixture["pinned"], "pinned": True, "group": -1}
+    assert [t["id"] for t in fixture["primary"] if t["group"] == fixture["group"]] == fixture["grouped"]
+    assert [t["id"] for t in fixture["primary"][-3:]] == [fixture["target"], *fixture["peers"]]
+
+    page.evaluate("""async f => {
+        const control = await chrome.tabs.getCurrent();
+        await chrome.tabs.update(control.id, {active:true});
+        await chrome.storage.sync.set({
+            paused:false, mode:'right', delaySeconds:0,
+            smartNew:false, cooldownSeconds:0, manualProtect:false, skipGrouped:true
+        });
+        await chrome.tabs.update(f.secondary[1].id, {active:true});
+        await chrome.tabs.update(f.target, {active:true});
+    }""", fixture)
+    page.wait_for_function("""async f => {
+        const tabs = await chrome.tabs.query({windowId:f.windowId});
+        return (await chrome.tabs.get(f.target)).index === tabs.length-1;
+    }""", arg=fixture, timeout=10000)
+    actual = page.evaluate("""async f => {
+        const snapshot = async w => (await chrome.tabs.query({windowId:w}))
+            .sort((a,b) => a.index-b.index)
+            .map(t => ({id:t.id, pinned:t.pinned, group:t.groupId}));
+        return [await snapshot(f.windowId), await snapshot(f.otherId)];
+    }""", fixture)
+    before = fixture["primary"]
+    assert actual[0] == [*before[:-3], *before[-2:], before[-3]], "Tab crossed a group or moved a pinned tab"
+    assert actual[1] == fixture["secondary"], "Activation reordered an unfocused window"
+    print("Chromium: pinned tabs, group boundary, and unfocused-window order were preserved")
     ctx.close()
 print('Chromium extension load, slider preview/commit, preset, precision, tolerance, persistence and reset passed')
