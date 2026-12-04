@@ -196,6 +196,15 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     page.wait_for_function("""async () =>
         (await chrome.action.getTitle({})).includes('right')
     """, timeout=10000)
+    # Capture public browser API events for just this disposable test profile.
+    page.evaluate("""() => {
+        const events = globalThis.smartEvents = [];
+        const log = (kind, data) => events.push({kind, ...data});
+        chrome.tabs.onCreated.addListener(t => log('create', {id:t.id, index:t.index, active:t.active, window:t.windowId}));
+        chrome.tabs.onActivated.addListener(t => log('activate', {id:t.tabId, window:t.windowId}));
+        chrome.tabs.onMoved.addListener((id,t) => log('move', {id, from:t.fromIndex, to:t.toIndex, window:t.windowId}));
+        chrome.windows.onFocusChanged.addListener(w => log('focus', {window:w}));
+    }""")
     fixture["created"] = page.evaluate("""async f => (await chrome.tabs.create({
         windowId:f.windowId, url:'about:blank', active:true, openerTabId:f.opener,
         index:f.appendAt
@@ -211,7 +220,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     before = fixture["before"]
     expected = [*before[:4], fixture["created"], *before[4:]]
     actual = page.evaluate(list_unpinned, fixture["windowId"])
-    assert actual == expected, f"Smart Focus tab order mismatch: expected {expected}, got {actual}"
+    if actual != expected:
+        print(f"Smart Focus Chromium event order: {page.evaluate('globalThis.smartEvents')}")
+        raise AssertionError(f"Smart Focus tab order mismatch: expected {expected}, got {actual}")
     page.evaluate("id => chrome.tabs.update(id, {active:true})", fixture["opener"])
     page.wait_for_function("""async f => {
         const tabs = (await chrome.tabs.query({windowId:f.windowId, pinned:false}))
