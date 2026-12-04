@@ -4,6 +4,28 @@ let generation=0,timer=null,queue=Promise.resolve();
 const fresh=new Map(),direct=new Set(),directIds=new Map();
 const manual=new Map(),lastMove=new Map(),expected=new Map(),undoByWindow=new Map();
 let startupUntil=0;
+// Only a single decision for the current focus generation; never persisted.
+let movementDecision=null;
+function noteMovementDecision(id,w,token,reason){
+  if(token===generation)movementDecision={id,w,token,reason};
+}
+async function describeCurrentMovement(){
+  const ok=reason=>({ok:true,reason});
+  const token=generation;
+  try{
+    const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(!tab)return ok('unknown');
+    const w=tab.windowId;
+    const [live,win,s]=await Promise.all([chrome.tabs.get(tab.id),chrome.windows.get(w),settings()]);
+    if(token!==generation||!win.focused||!live.active||live.windowId!==w)return ok('unknown');
+    if(s.paused)return ok('paused');
+    if(live.pinned)return ok('pinned');
+    if(s.skipGrouped&&live.groupId!==-1)return ok('grouped');
+    if(Date.now()<startupUntil)return ok('startup');
+    if(s.manualProtect&&(manual.get(live.id)||0)>Date.now())return ok('manual');
+    const d=movementDecision;
+    return ok(d?.token===token&&d.id===live.id&&d.w===w?d.reason||'unknown':'unknown');
+  }catch{return ok('unknown');}
+}
 function bounded(map,key,value){map.set(key,value);if(map.size>512)map.delete(map.keys().next().value);}
 async function moveOwned(id,index,w){
   const t=await chrome.tabs.get(id); if(t.index===index)return;
@@ -99,9 +121,12 @@ async function schedule(tabId,windowId){
   if(s.smartNew&&marker?.handled)return;
   const created=marker&&Date.now()-marker.at<3000?marker:null;
   const immediate=!!created&&s.smartNew&&s.instantNew;
-  const delay=immediate?0:Number(s.delaySeconds); timer=setTimeout(()=>{
+  const delay=immediate?0:Number(s.delaySeconds);
+  const wait=Math.min(10,Math.max(0,Number.isFinite(delay)?delay:2))*1000;
+  if(wait>0)noteMovementDecision(tabId,windowId,token,'waiting');
+  timer=setTimeout(()=>{
     enqueue(()=>visit(tabId,windowId,token,s.smartNew?created:null));
-  },Math.min(10,Math.max(0,Number.isFinite(delay)?delay:2))*1000);
+  },wait);
 }
 async function valid(id,w,token){
   if(token!==generation)return false;
@@ -149,6 +174,7 @@ function moveActiveOnce(position){
   });
 }
 async function visit(id,w,token,created=null){
+  noteMovementDecision(id,w,token,null);
   if(!await valid(id,w,token))return;
   const [s,tabs]=await Promise.all([settings(),chrome.tabs.query({windowId:w})]);
   tabs.sort((a,b)=>a.index-b.index); const active=tabs.find(t=>t.id===id);
@@ -156,7 +182,9 @@ async function visit(id,w,token,created=null){
   if(s.smartNew&&fresh.get(id)?.handled)return;
   const finishNew=()=>{if(created&&fresh.get(id)===created)created.handled=true;};
   if(!created)fresh.delete(id);
-  if(!created&&Date.now()-(lastMove.get(id)||0)<Math.max(0,Number(s.cooldownSeconds)||0)*1000)return;
+  if(!created&&Date.now()-(lastMove.get(id)||0)<Math.max(0,Number(s.cooldownSeconds)||0)*1000){
+    noteMovementDecision(id,w,token,'cooldown');return;
+  }
   let recent=[id];
   if(s.mode==='centre'&&['adaptive','strict'].includes(s.centreStyle)){
     const key='recent_'+w, live=new Set(tabs.map(t=>t.id));
@@ -179,16 +207,23 @@ async function visit(id,w,token,created=null){
     try{await chrome.storage.session.set({[key]:stats});}catch(e){report(e);}
   }
   if(created||s.mode!=='centre'||s.centreStyle!=='strict'){
-    if(created&&placement==='native'){finishNew();return;}
+    if(created&&placement==='native'){noteMovementDecision(id,w,token,'native');finishNew();return;}
     const edgeOrCentre=created&&['left','right','centre'].includes(placement);
     const mode=edgeOrCentre?placement:s.mode;
     const useSmart=created?s.smartNew&&placement==='smart':smartCentre;
     let target;
-    if(created&&placement==='adjacent'&&ids.includes(created.parent))target=adjacentTarget(ids,id,created.parent);
+    const besideOpener=created&&placement==='adjacent'&&ids.includes(created.parent);
+    if(besideOpener)target=adjacentTarget(ids,id,created.parent);
     else if(useSmart)target=smartTarget(ids,id,stats,Date.now(),s.deadZone,s.clusterSize);
     else if(!created&&mode==='centre'&&s.centreStyle==='adaptive')target=adaptiveTarget(ids,id,recent,s.deadZone,s.clusterSize);
     else target=stableTarget(ids,id,mode,s.deadZone);
-    if(target<0||ids[target]===id){finishNew();return;}
+    if(target<0||ids[target]===id){
+      if(target>=0){
+        const centreInRange=!besideOpener&&!useSmart&&mode==='centre'&&stableTarget(ids,id,mode,s.deadZone)===ids.indexOf(id);
+        noteMovementDecision(id,w,token,centreInRange?'tolerance':'position');
+      }
+      finishNew();return;
+    }
     for(let retry=0;retry<10;retry++){
       if(!await valid(id,w,token))return;
       const now=(await chrome.tabs.query({windowId:w})).sort((a,b)=>a.index-b.index);
@@ -196,7 +231,7 @@ async function visit(id,w,token,created=null){
       const p=segment(now,current);
       if(p[0]?.index!==start||p.length!==ids.length||p.some((t,j)=>t.id!==ids[j]))return;
       if(!await valid(id,w,token))return;
-      try{await moveOwned(id,start+target,w);finishNew();return;}
+      try{await moveOwned(id,start+target,w);noteMovementDecision(id,w,token,'moved');finishNew();return;}
       catch(e){if(!/cannot be edited|dragging/i.test(String(e)))throw e;await new Promise(r=>setTimeout(r,250));}
     }
     return;
@@ -204,10 +239,13 @@ async function visit(id,w,token,created=null){
   let desired;
   if(s.mode==='centre') desired=arrange(ids,recent,'centre',Number(s.clusterSize)||0);
   else desired=s.mode==='left'?[id,...ids.filter(x=>x!==id)]:[...ids.filter(x=>x!==id),id];
+  if(desired.every((value,index)=>value===ids[index]))noteMovementDecision(id,w,token,'position');
   // Move only mismatched entries; revalidate current focus and live structure before every move.
   for(let i=0;i<desired.length;i++){
     if(ids[i]===desired[i])continue;
-    if(s.manualProtect&&ids.some(x=>(manual.get(x)||0)>Date.now()))return;
+    if(s.manualProtect&&ids.some(x=>(manual.get(x)||0)>Date.now())){
+      noteMovementDecision(id,w,token,'manual-neighbour');return;
+    }
     let moved=false;
     for(let retry=0;retry<10;retry++){
       if(!await valid(id,w,token))return;
@@ -263,7 +301,8 @@ chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel()
 chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   if(sender.id!==chrome.runtime.id)return;
   const position=msg?.position;
-  const task=msg?.action==='undo'?undo:
+  const task=msg?.action==='movement-reason'?describeCurrentMovement:
+    msg?.action==='undo'?undo:
     msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:
     msg?.action==='move'&&['left','centre','right'].includes(position)?()=>moveActiveOnce(position):null;
   if(!task)return;
