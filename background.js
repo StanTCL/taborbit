@@ -24,6 +24,46 @@ async function undo(){
 }
 const report=e=>console.warn("TabOrbit:",e);
 const settings=()=>chrome.storage.sync.get(DEFAULTS);
+const WINDOW_RULES=new Set(['inherit','stable','adaptive','strict','smart','left','right','untouched']);
+const windowRuleKey=w=>'window_rule_'+w;
+async function readWindowRule(w){
+  if(!Number.isInteger(w)||w<0)return 'inherit';
+  const key=windowRuleKey(w);
+  const rule=(await chrome.storage.session.get?.(key))?.[key];
+  return WINDOW_RULES.has(rule)?rule:'inherit';
+}
+async function windowSettings(w){
+  const [s,rule]=await Promise.all([settings(),readWindowRule(w).catch(()=> 'untouched')]);
+  if(rule==='inherit')return s;
+  if(rule==='untouched')return {...s,leaveWindowUntouched:true};
+  if(rule==='left'||rule==='right')return {...s,mode:rule};
+  return {...s,mode:'centre',centreStyle:rule};
+}
+async function permittedRuleWindow(w){
+  if(!Number.isInteger(w)||w<0)return false;
+  try{return Boolean((await chrome.windows.get(w)).focused);}
+  catch{return false;}
+}
+async function windowRuleMessage(msg){
+  const w=msg.windowId;
+  if(!await permittedRuleWindow(w))return {ok:false,error:'The popup window is no longer focused.'};
+  if(msg.action==='read-window-rule')return {ok:true,rule:await readWindowRule(w)};
+  if(!WINDOW_RULES.has(msg.rule))return {ok:false,error:'Unknown window rule.'};
+  return enqueue(async()=>{
+    try{
+      if(!await permittedRuleWindow(w))return {ok:false,error:'The popup window is no longer focused.'};
+      cancel();
+      closePlans.delete(w);
+      const key=windowRuleKey(w);
+      if(msg.rule==='inherit')await chrome.storage.session.remove(key);
+      else await chrome.storage.session.set({[key]:msg.rule});
+      // Don't arrange immediately: the new rule applies to the next eligible browser event.
+      cancel();
+      closePlans.delete(w);
+      return {ok:true,rule:msg.rule};
+    }catch{return {ok:false,error:'Could not save this window rule.'};}
+  });
+}
 // Post-close focus is opt-in. Use only this worker's observed tab IDs and event order.
 const closeVisits=new Map(), closePlans=new Map();
 let closeMode='browser',closeSettingsEpoch=0;
@@ -77,10 +117,10 @@ async function applyCloseFocus(plan){
     if(await plan.snapshot!==successor||!validPlan())return;
     const [window,current,chosen,s]=await Promise.all([
       chrome.windows.get(w),chrome.tabs.query({windowId:w,active:true}),
-      chrome.tabs.get(target),settings()
+      chrome.tabs.get(target),windowSettings(w)
     ]);
     if(!validPlan()||!window.focused||current.length!==1||current[0].id!==successor||
-      chosen?.id!==target||chosen.windowId!==w||s.paused||s.closeFocus!==mode)return;
+      chosen?.id!==target||chosen.windowId!==w||s.paused||s.leaveWindowUntouched||s.closeFocus!==mode)return;
     closePlans.delete(w);
     const observed=closeVisits.get(w),previous=observed.recent;
     // A transient browser successor is not a visit when we actually redirect it.
@@ -93,7 +133,7 @@ async function applyCloseFocus(plan){
 function cancel(){generation++;clearTimeout(timer);timer=null;}
 async function schedule(tabId,windowId){
   cancel(); const token=generation;
-  const s=await settings(); if(s.paused||token!==generation||Date.now()<startupUntil)return;
+  const s=await windowSettings(windowId); if(s.paused||s.leaveWindowUntouched||token!==generation||Date.now()<startupUntil)return;
   const marker=fresh.get(tabId);
   // Coalesced focus events must not reclassify a placed foreground tab as an ordinary visit.
   if(s.smartNew&&marker?.handled)return;
@@ -105,8 +145,8 @@ async function schedule(tabId,windowId){
 }
 async function valid(id,w,token){
   if(token!==generation)return false;
-  try { const [tab,win,s]=await Promise.all([chrome.tabs.get(id),chrome.windows.get(w),settings()]);
-    return token===generation&&Date.now()>=startupUntil&&!s.paused&&(!s.manualProtect||(manual.get(id)||0)<=Date.now())&&tab.active&&!tab.pinned&&tab.windowId===w&&win.focused;
+  try { const [tab,win,s]=await Promise.all([chrome.tabs.get(id),chrome.windows.get(w),windowSettings(w)]);
+    return token===generation&&Date.now()>=startupUntil&&!s.paused&&!s.leaveWindowUntouched&&(!s.manualProtect||(manual.get(id)||0)<=Date.now())&&tab.active&&!tab.pinned&&tab.windowId===w&&win.focused;
   }catch{return false;}
 }
 // Never cross group boundaries: ungrouped tabs are arranged within their contiguous segment.
@@ -150,9 +190,9 @@ function moveActiveOnce(position){
 }
 async function visit(id,w,token,created=null){
   if(!await valid(id,w,token))return;
-  const [s,tabs]=await Promise.all([settings(),chrome.tabs.query({windowId:w})]);
+  const [s,tabs]=await Promise.all([windowSettings(w),chrome.tabs.query({windowId:w})]);
   tabs.sort((a,b)=>a.index-b.index); const active=tabs.find(t=>t.id===id);
-  if(!active||active.pinned||(s.skipGrouped&&active.groupId!==-1)||!await valid(id,w,token))return;
+  if(s.leaveWindowUntouched||!active||active.pinned||(s.skipGrouped&&active.groupId!==-1)||!await valid(id,w,token))return;
   if(s.smartNew&&fresh.get(id)?.handled)return;
   const finishNew=()=>{if(created&&fresh.get(id)===created)created.handled=true;};
   if(!created)fresh.delete(id);
@@ -250,7 +290,7 @@ chrome.tabs.onActivated.addListener(({tabId,windowId})=>{
 });
 async function current(){cancel();const token=generation;try{const [t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(t&&token===generation&&(await chrome.windows.get(t.windowId)).focused&&token===generation)schedule(t.id,t.windowId);}catch{}}
 chrome.windows.onFocusChanged.addListener(w=>{closePlans.clear();if(w===chrome.windows.WINDOW_ID_NONE)cancel();else current();});
-chrome.windows.onRemoved.addListener(w=>{closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w]));});
+chrome.windows.onRemoved.addListener(w=>{closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w,windowRuleKey(w)]));});
 chrome.tabs.onMoved?.addListener((id,info)=>{const e=expected.get(id);expected.delete(id);if(e&&e.index===info.toIndex&&e.until>=Date.now())return;bounded(manual,id,Date.now()+30000);undoByWindow.delete(info.windowId);cancel();});
 chrome.tabs.onRemoved.addListener((id,info)=>{noteCloseRemoval(id,info);fresh.delete(id);directIds.delete(id);manual.delete(id);lastMove.delete(id);expected.delete(id); /* stale IDs are pruned on next visit */});
 async function badge(){const s=await settings();await chrome.action.setBadgeText({text:s.paused?'OFF':''});await chrome.action.setBadgeBackgroundColor({color:'#777777'});await chrome.action.setTitle({title:'TabOrbit: '+(s.paused?'paused (open controls)':s.mode+' (open controls)')});}
@@ -265,6 +305,7 @@ chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   const position=msg?.position;
   const task=msg?.action==='undo'?undo:
     msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:
+    ['read-window-rule','set-window-rule'].includes(msg?.action)?()=>windowRuleMessage(msg):
     msg?.action==='move'&&['left','centre','right'].includes(position)?()=>moveActiveOnce(position):null;
   if(!task)return;
   Promise.resolve().then(task).then(result=>respond(result??{ok:true}),e=>respond({ok:false,error:String(e)}));
