@@ -1,4 +1,11 @@
-# 0.9.11 RC (private candidate)
+# 0.9.12 RC (private candidate)
+
+- Added opt-in **After closing a tab** focus: Browser default, Last used tab in this window, or Opener when known.
+- Retains the **Front / Centre / Back** one-shot controls and existing automatic arrangement modes.
+- Leaves the browser’s choice in place if the target or event ordering is unclear, or if a newer selection intervenes. No new extension permissions.
+- Browser-free code and package checks only. No native Chrome or Edge validation or public release.
+
+## 0.9.11 RC (private candidate)
 
 - Added one-shot Front, Centre and Back toolbar buttons with Undo. They do not change the saved tab arrangement or cross the current tab’s eligible section.
 - The private ZIP now includes the full offline feature guide and a per-file checksum inventory.
