@@ -86,28 +86,118 @@ async function initStage(){
   const panel=$('stage-controls');
   if(panel?.tagName!=='DETAILS'||!chrome.windows?.getCurrent)return;
   const w=(await chrome.windows.getCurrent())?.id;
+  if(!Number.isInteger(w)||w<0)throw Error('No current browser window.');
   const status=$('stage-status'), progress=$('stage-progress');
+  const pick=$('stage-tabs'), ordered=$('stage-queue'), titles=$('stage-titles');
   const actions=['add','start','prev','next','return','end','clear'];
-  let busy=false;
-  const paint=result=>{
-    for(const name of actions)$('stage-'+name).disabled=busy||!Number.isInteger(result?.total)||
-      ({add:result?.active,start:result?.active||!result?.available,prev:!result?.canPrev,next:!result?.canNext,
-      return:!result?.active||!result?.currentAvailable,end:!result?.active,clear:result?.active||!result?.total})[name];
-    if(!Number.isInteger(result?.total)){progress.textContent='Stage is unavailable in this window.';return;}
-    progress.textContent=result.active?'Step '+result.step+' of '+result.total+(result.currentAvailable?'':' (tab unavailable)'):
-      result.available+' open tab'+(result.available===1?'':'s')+' queued';
-    if(result.active)panel.open=true;
-    if(result.error||result.message)status.textContent=result.error||result.message;
-  };
-  const request=(action)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w});
-  paint(await request('state'));
-  for(const name of actions)$('stage-'+name).onclick=async()=>{
+  const permission={permissions:['tabs']};
+  let result,busy=false,titleAccess=false,dragged=null;
+  const request=(action,tabs)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w,tabs});
+  const node=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
+  const labelFor=t=>t.title||('Tab '+(t.index+1));
+  const key=(type,id)=>type+'-'+id;
+  function renderStage(){
+    const focused=document.activeElement?.dataset?.stageKey;
+    const scroll=[pick.scrollTop,ordered.scrollTop];
+    pick.replaceChildren();ordered.replaceChildren();
+    const valid=Number.isInteger(result?.total);
+    const active=valid&&result.active;
+    $('stage-setup').hidden=active;
+    $('stage-play').hidden=!active;
+    panel.querySelector('summary').textContent=active?'Stage is live':'Set up Stage';
+    for(const name of actions)$('stage-'+name).disabled=!valid||busy||
+      ({add:active||result?.available>=32,start:active||!result?.available,prev:!result?.canPrev,next:!result?.canNext,
+      return:!active||!result?.currentAvailable,end:!active,clear:active||!result?.total})[name];
+    if(!valid){progress.textContent='Stage is unavailable in this window.';return;}
+    const byId=new Map(result.choices.map(t=>[t.id,t]));
+    const liveQueue=result.queue.filter(id=>byId.has(id));
+    const format=id=>byId.has(id)?labelFor(byId.get(id)):'Tab unavailable';
+    if(active){
+      panel.open=true;
+      progress.textContent=result.step+' of '+result.total+' · '+format(result.queue[result.step-1])+
+        (result.detour?' · Off-script':'');
+      $('stage-return').classList.toggle('primary',result.detour);
+      $('stage-next').classList.toggle('primary',!result.detour);
+      return;
+    }
+    progress.textContent=liveQueue.length+' of 32 queued';
+    titles.hidden=!chrome.permissions?.request;
+    titles.disabled=busy;
+    titles.textContent=titleAccess?'Hide tab titles':'Show tab titles';
+    $('stage-titles-help').hidden=titles.hidden||titleAccess;
+    for(const tab of result.choices){
+      const row=node('li',''), label=node('label',''), check=node('input','');
+      check.type='checkbox';
+      check.checked=liveQueue.includes(tab.id);
+      check.disabled=busy||(!check.checked&&liveQueue.length>=32);
+      check.dataset.stageKey=key('pick',tab.id);
+      label.append(check,document.createTextNode(' '+labelFor(tab)));
+      row.append(label);pick.append(row);
+      check.onchange=()=>run('set-queue',check.checked?[...liveQueue,tab.id]:liveQueue.filter(id=>id!==tab.id));
+    }
+    liveQueue.forEach((id,index)=>{
+      const row=node('li',format(id));
+      row.draggable=!busy;
+      const reorder=target=>{
+        if(busy||target<0||target>=liveQueue.length||target===index)return;
+        const next=liveQueue.slice();next.splice(index,1);next.splice(target,0,id);
+        return run('set-queue',next);
+      };
+      for(const [offset,direction,arrow] of [[-1,'up','↑'],[1,'down','↓']]){
+        const button=node('button',arrow);
+        button.type='button';
+        button.dataset.stageKey=key(direction,id);
+        button.disabled=busy||index+offset<0||index+offset>=liveQueue.length;
+        button.setAttribute('aria-label','Move '+format(id)+' '+direction);
+        button.onclick=()=>reorder(index+offset);
+        row.append(button);
+      }
+      row.ondragstart=e=>{dragged=id;e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move';};
+      row.ondragend=()=>{dragged=null;row.classList.remove('drop-target');};
+      row.ondragover=e=>{if(dragged!==null&&dragged!==id){e.preventDefault();row.classList.add('drop-target');}};
+      row.ondragleave=()=>row.classList.remove('drop-target');
+      row.ondrop=e=>{
+        if(dragged===null)return;
+        e.preventDefault();row.classList.remove('drop-target');
+        const from=liveQueue.indexOf(dragged);const next=liveQueue.slice();
+        dragged=null;if(from<0||from===index)return;
+        next.splice(index,0,next.splice(from,1)[0]);return run('set-queue',next);
+      };
+      ordered.append(row);
+    });
+    if(focused&&!busy){
+      const controls=[...panel.querySelectorAll('[data-stage-key]')];
+      const target=controls.find(x=>x.dataset.stageKey===focused&&!x.disabled)||
+        controls.find(x=>x.dataset.stageKey==='pick-'+focused.split('-').at(-1)&&!x.disabled);
+      target?.focus({preventScroll:true});
+    }
+    [pick.scrollTop,ordered.scrollTop]=scroll;
+  }
+  async function run(action,tabs){
     if(busy)return;
-    busy=true;for(const key of actions)$('stage-'+key).disabled=true;
-    let result;
-    try{result=await request(name);}catch{result={error:'Stage is unavailable. Reopen TabOrbit and try again.'};}
-    busy=false;paint(result);
-    if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
+    busy=true;
+    // Keep the editor DOM intact while saving so keyboard focus is not lost.
+    for(const name of actions)$('stage-'+name).disabled=true;
+    try{
+      const response=await request(action,tabs);
+      if(Number.isInteger(response?.total))result=response;
+      status.textContent=response?.error||response?.message||'';
+      if(!response&&action!=='state')status.textContent='Stage did not respond. Try reopening TabOrbit.';
+    }catch{status.textContent='Stage is unavailable. Reopen TabOrbit and try again.';}
+    finally{busy=false;renderStage();}
+    if(action!=='state'&&document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
+  }
+  for(const name of actions)$('stage-'+name).onclick=()=>run(name);
+  titles.onclick=async()=>{
+    if(busy)return;
+    try{
+      if(titleAccess)await chrome.permissions.remove(permission);
+      else await chrome.permissions.request(permission);
+      titleAccess=await chrome.permissions.contains(permission);
+      await run('state');
+    }catch{status.textContent='Could not change tab title access. Numbered tabs still work.';}
   };
+  if(chrome.permissions?.contains)titleAccess=await chrome.permissions.contains(permission).catch(()=>false);
+  await run('state');
 }
 async function init(){saved=await chrome.storage.sync.get(defaults);render();initStage().catch(()=>$('stage-status').textContent='Stage is unavailable.');initWindowRule().catch(e=>$('status').textContent=String(e));$('pause').onclick=()=>commit({paused:!saved.paused});$('mode').onchange=()=>{const v=$('mode').value;commit(v==='left'||v==='right'?{mode:v}:{mode:'centre',centreStyle:v});};for(const [id,key] of [['delay','delaySeconds'],['zone','deadZone']]){$(id).oninput=preview;$(id).onchange=()=>commit({[key]:Number($(id).value)});}$('smart').onchange=()=>commit({smartNew:$('smart').checked});$('options').onclick=()=>chrome.runtime.openOptionsPage();for(const [id,position] of [['move-front','left'],['move-centre','centre'],['move-back','right']])$(id).onclick=()=>moveOnce(position);for(const id of ['undo','new'])$(id).onclick=async()=>{try{const r=await chrome.runtime.sendMessage({action:id});$('status').textContent=r?.ok?(id==='undo'?'Action undone. '+r.remaining+' remaining.':'Request processed; movement depends on eligibility.'):r?.error||'Unavailable';if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();}catch(e){$('status').textContent=String(e)}};chrome.storage.onChanged.addListener((c,a)=>{if(a==='session'&&Object.hasOwn(c,timedPauseKey)){pauseRevision++;pauseUntil=c[timedPauseKey].newValue??0;renderTimedPause();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();return;}if(a!=='sync')return;for(const k of Object.keys(c))if(k in defaults)saved[k]=c[k].newValue??defaults[k];render();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();});if(document.querySelector?.('#refresh-movement-reason')){$('refresh-movement-reason').onclick=refreshMovementReason;chrome.tabs?.onActivated?.addListener(refreshMovementReason);chrome.windows?.onFocusChanged?.addListener(refreshMovementReason);refreshMovementReason();}$('timed-pause').onclick=changeTimedPause;const revision=pauseRevision;const initial=await chrome.storage.session?.get(timedPauseKey);if(revision===pauseRevision){pauseUntil=initial?.[timedPauseKey]??0;renderTimedPause();}}init().catch(e=>$('status').textContent=String(e));

@@ -14,6 +14,10 @@ function fixture(){
     tabs:{get:async id=>({...find(id)}),query:async q=>{
       const rows=q.lastFocusedWindow?[windows.get(focused)??[]]:q.windowId?[windows.get(q.windowId)??[]]:[...windows.values()];
       return rows.flat().filter(t=>!q.active||t.active).map(t=>({...t}));
+    },create:async({windowId,index})=>{
+      const row=windows.get(windowId),tab={id:900,windowId,index,pinned:false,groupId:-1,active:true};
+      row.splice(index,0,tab);row.forEach((x,i)=>{x.index=i;x.active=x===tab;});
+      events.create(tab);events.activate({tabId:tab.id,windowId});return tab;
     },update:async(id,patch)=>{assert.deepEqual(Object.keys(patch),['active']);assert.equal(patch.active,true);updates.push(id);select(id);return {...find(id)};},
     move:async(id,{index})=>{const t=find(id),row=windows.get(t.windowId),from=t.index;moves.push(id);row.splice(index,0,row.splice(from,1)[0]);row.forEach((x,i)=>x.index=i);events.moved(id,{windowId:t.windowId,fromIndex:from,toIndex:index});},
     onActivated:event('activate'),onCreated:event('create'),onMoved:event('moved'),onRemoved:event('remove')},
@@ -37,7 +41,7 @@ function fixture(){
     close:async id=>{const tab=find(id),row=windows.get(tab.windowId);row.splice(tab.index,1);row.forEach((t,i)=>t.index=i);
       if(tab.active)row[0].active=true;events.remove(id,{windowId:tab.windowId,isWindowClosing:false});await settle();},
     closeWindow:async w=>{windows.delete(w);events.windowRemoved(w);await settle();},
-    message:(action,windowId=focused,sender='self')=>new Promise(resolve=>{if(!events.message({action,windowId},{id:sender},resolve))resolve(undefined);})
+    message:(action,windowId=focused,sender='self',tabs)=>new Promise(resolve=>{if(!events.message({action,windowId,tabs},{id:sender},resolve))resolve(undefined);})
   };
 }
 (async()=>{
@@ -72,10 +76,41 @@ function fixture(){
   assert.deepEqual(Object.keys(f.session.stage_1).sort(),['active','cursor','tabs']);
   for(const id of f.session.stage_1.tabs)assert.equal(Number.isInteger(id),true);
   await f.closeWindow(1);assert.equal(f.session.stage_1,undefined);
+  const editor=fixture();
+  const edit=ids=>editor.message('stage-set-queue',1,'self',ids);
+  const initial=await editor.message('stage-state');
+  assert.equal(initial.choices[0].title,'','numbered tabs do not require permission');
+  editor.find(103).title='<Demo title>';
+  editor.find(103).url='https://example.invalid/private';
+  const result=await edit([103,100,104]);
+  assert.equal(result.ok,true);
+  assert.equal(result.choices.find(x=>x.id===103).title,'<Demo title>');
+  assert.equal(JSON.stringify(result).includes('example.invalid'),false);
+  for(const bad of [null,[103,103],[201],[12345],Array.from({length:33},(_,i)=>i+100)])
+    assert.equal((await edit(bad)).ok,false);
+  assert.equal((await edit([104,103])).ok,true,'reorder and remove in one update');
+  assert.deepEqual(JSON.parse(JSON.stringify(editor.session.stage_1)),{tabs:[104,103],cursor:null,active:false});
+  await editor.message('stage-start');
+  assert.equal(editor.active(),104,'first selected presentation step is used');
+  assert.equal((await edit([103])).ok,false,'active presentation cannot be edited');
+  await editor.message('new');
+  assert.equal(editor.active(),900);
+  const detour=await editor.message('stage-state');
+  assert.equal(detour.detour,true);
+  assert.equal(detour.step,1);
+  assert.deepEqual(Array.from(detour.queue),[104,103],'explicit new tab is not queued');
+  await editor.message('stage-return');
+  assert.equal(editor.active(),104);
+  await editor.message('stage-end');
+  await editor.close(103);
+  assert.equal((await edit([104,103])).ok,false,'stale editor cannot store closed IDs');
+  assert.equal((await edit([104])).ok,true);
   const html=fs.readFileSync('popup.html','utf8');
   for(const id of ['stage-controls','stage-add','stage-start','stage-next','stage-return','stage-prev','stage-end','stage-clear'])assert.ok(html.includes('id="'+id+'"'));
   const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
   assert.deepEqual(manifest.permissions,['storage']);
+  assert.deepEqual(manifest.optional_permissions,['tabs']);
+  assert.ok(html.indexOf('id="new"')<html.indexOf('id="stage-controls"'));
   assert.ok(manifest.commands['stage-next'].suggested_key.default);
   assert.ok(manifest.commands['stage-return']);
   assert.ok(Object.values(manifest.commands).filter(x=>x.suggested_key?.default).length<=4);

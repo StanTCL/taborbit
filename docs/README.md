@@ -1,4 +1,4 @@
-# TabOrbit v1.3.0 RC
+# TabOrbit v1.4.0 RC
 
 ## Install or upgrade
 
@@ -41,7 +41,9 @@ Open **Automatic placement** in the popup to see why the current tab did or didn
 
 ## Run a demo with Stage
 
-1. In one window, open each tab you want to present. Select them in demo order and click **Stage → Add current tab** on each.
+1. In one window, open your demo tabs. In TabOrbit, expand **Set up Stage**, tick the tabs you want, and drag them into order or use ↑ / ↓. Select **Show tab titles** only if you want names instead of tab-strip numbers; this uses Chrome’s optional Tabs permission. TabOrbit never saves titles or reads URLs.
 2. Select **Start Stage**. Use **Previous**, **Next**, or the suggested **Alt+Shift+D** shortcut for Next. Change the shortcut or assign one to **Back to Demo** in the browser’s extension shortcuts page.
 3. If you leave the current demo tab to answer a question, click **Back to Demo** to return to the same step. If that tab was closed or moved, use **Next** or **Previous** for a still-open step.
 4. Select **End Stage** to restore automatic placement in this window. The queue does not survive closing this window or restarting the browser. Stage is not a screen-sharing privacy control.
+
+To open a separate tab, click **+ New centred tab** at the top of the popup. It won’t join the presentation queue.
