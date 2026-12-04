@@ -1,3 +1,12 @@
+# 0.9.1 Alpha (private test build)
+
+- The Smart Focus new-tab option now scores opener and recent-tab history, independent of your usual centre, left, or right arrangement.
+- Smart Focus keeps its bounded per-window working set across extension worker restarts within the same browser session. It is cleared when the window closes and is not a persistent browsing log.
+- Browser regression coverage includes actual worker restart, opener-aware foreground placement, pinned tabs, group boundaries, and inactive windows.
+- This is a private pre-release, not a store release. Chrome and Edge install/upgrade acceptance is still distinct from bundled Chromium CI.
+
+## Earlier development packages
+
 # 2.1.0
 - Added smart foreground new-tab placement and optional immediate bypass.
 - Added Alt+Shift+T direct creation at a safe centre index.
