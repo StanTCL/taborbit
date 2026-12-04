@@ -77,6 +77,22 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     cdp.detach()
     print("Chromium: Smart Focus survived an actual extension worker stop and restart")
 
+    ctx.close()
+
+# Use a clean profile so pending activation/storage events from the restart test
+# cannot alter the isolation fixture while its windows and groups are being set up.
+with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
+    ctx = p.chromium.launch_persistent_context(
+        profile,
+        channel="chromium",
+        headless=True,
+        args=[f"--disable-extensions-except={root}", f"--load-extension={root}"],
+    )
+    worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=10000)
+    worker.evaluate("chrome.storage.sync.set({paused:true})")
+    page = ctx.new_page()
+    page.goto(worker.url.replace("background.js", "options.html"))
+    expect(page.locator("#paused")).to_be_checked()
     # Exercise actual API events; test only this disposable profile's blank tabs.
     fixture = page.evaluate("""async () => {
         const {windowId} = await chrome.tabs.getCurrent();
@@ -124,8 +140,13 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         return [await snapshot(f.windowId), await snapshot(f.otherId)];
     }""", fixture)
     before = fixture["primary"]
-    assert actual[0] == [*before[:-3], *before[-2:], before[-3]], "Tab crossed a group or moved a pinned tab"
-    assert actual[1] == fixture["secondary"], "Activation reordered an unfocused window"
+    expected_primary = [*before[:-3], *before[-2:], before[-3]]
+    assert actual[0] == expected_primary, (
+        f"Foreground order/group mismatch: expected {expected_primary}, got {actual[0]}"
+    )
+    assert actual[1] == fixture["secondary"], (
+        f"Background order mismatch: expected {fixture['secondary']}, got {actual[1]}"
+    )
     print("Chromium: pinned tabs, group boundary, and unfocused-window order were preserved")
     ctx.close()
 print('Chromium extension load, slider preview/commit, preset, precision, tolerance, persistence and reset passed')
