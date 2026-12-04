@@ -1,10 +1,10 @@
-# TabOrbit v0.9.11 RC
+# TabOrbit v0.9.12 RC
 
 ## Install or upgrade
 
 - **New unpacked install:** Verify the ZIP's SHA-256, extract the ZIP, and open your browser's Extensions page. Enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`.
 - **Existing unpacked install:** Keep a copy of your previous ZIP. Replace the files in the existing extension folder and reload its existing entry on the Extensions page. Do not uninstall first or move the folder if you want to retain the existing extension identity and preferences.
-- **Rollback:** Restore the previous files to that same folder and reload the same entry. The RC does not change settings keys or permissions.
+- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC adds an optional after-close setting and keeps the same permissions.
 - This ZIP is not a store installer. See [release notes](RELEASE-NOTES.md) for what was and was not checked.
 
 ## Quick start
@@ -12,6 +12,8 @@
 Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, smart new tabs, new centred tab, undo, or full Settings. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
 
 To move the current tab without changing your arrangement, use **Front**, **Centre**, or **Back** under **Move this tab once**. The action works while automation is paused and respects pinned tabs and group boundaries.
+
+In Settings → **After closing a tab**, choose **Browser default** (default), **Last used tab in this window**, or **Opener when known**. This changes focus after you close the active tab; it never closes tabs itself. Background or window closes, ambiguous events, and later tab selections leave the browser in charge.
 
 Keyboard shortcuts: **Alt+Shift+R** pause/resume, **Alt+Shift+T** create a centred tab, **Alt+Shift+U** undo the last individual move. Pinned tabs are not moved. TabOrbit respects tab-group boundaries and only arranges the focused window. The browser controls tab strip scrolling and visible centring.
 

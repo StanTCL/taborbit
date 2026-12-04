@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v0.9.11 RC.** Private release candidate, not a public store release.
+**Current branch: v0.9.12 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -38,6 +38,16 @@ This is the full feature list for the private release candidate.
 - **Bypass focus delay:** On by default for new foreground tabs. Turn it off to use the normal focus duration.
 - **New centred tab:** Create directly at a safe insertion point via the popup or `Alt+Shift+T`. If the active tab is pinned or grouped, or TabOrbit is paused, the new tab opens at the end instead.
 
+### After closing a tab
+
+In Settings, **After closing a tab** controls which tab is selected when you close the active tab:
+
+- **Browser default** (default) leaves the browser in charge.
+- **Last used tab in this window** returns to a recently selected tab if TabOrbit observed enough activity in that window.
+- **Opener when known** selects the tab that opened the closed tab when the opener is known, still open, and in the same window.
+
+When TabOrbit is paused or the tab, target, or event order is unclear, the browser keeps its choice. Background-tab and window closures are ignored, and a subsequent selection takes priority. The feature uses only short-lived tab IDs and opener relationships. It does not close tabs for you.
+
 ### Safeguards and undo
 
 - **Pinned tabs:** Never moved by TabOrbit.
@@ -54,14 +64,14 @@ This is the full feature list for the private release candidate.
 
 - **Toolbar popup:** Pause/resume, switch arrangement mode, change focus duration and tolerance, toggle smart new tabs, open a centred tab, undo a move, or open full Settings.
 - **Pause/resume:** Also available in Settings and via `Alt+Shift+R`. The toolbar badge shows **OFF** while paused. Shortcut bindings can be changed at `chrome://extensions/shortcuts`.
-- **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.
+- **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, after-close focus, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.
 - **Browser-managed settings:** Popup and Options share preferences through the browser’s extension settings storage.
 - **Minimal data and permissions:** The Manifest V3 extension requests only `storage`. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
 - **Short-lived focus state:** Adaptive and Strict use browser-session recency. Smart Focus keeps up to 128 scored tabs per window in browser-session storage. It survives a worker restart in the same browser session and clears when the window closes.
 
 ### Browser limitations
 
-TabOrbit can choose an insertion index but cannot control the native tab strip’s scrolling or guarantee exact on-screen centring. Browser-restored tabs are not always distinguishable from new ones, so startup protection is best effort. Smart closing, independent tab sleeping, and full related-tab clustering are not implemented in this alpha.
+TabOrbit can choose an insertion index but cannot control the native tab strip’s scrolling or guarantee exact on-screen centring. Browser-restored tabs are not always distinguishable from new ones, so startup protection is best effort. Automatic tab closing, independent tab sleeping, and full related-tab clustering are not implemented in this candidate.
 
 ## Development and verification
 
