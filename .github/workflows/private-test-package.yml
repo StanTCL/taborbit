@@ -1,0 +1,94 @@
+name: Private TabOrbit test package
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taborbit-test-package-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Build and verify the unpacked-extension ZIP
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+          root = Path.cwd()
+          out = root / "dist"
+          out.mkdir(exist_ok=True)
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          version = manifest["version"]
+          assert manifest["manifest_version"] == 3
+          assert re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", version)
+          sha = os.environ["SOURCE_SHA"]
+          assert re.fullmatch(r"[0-9a-f]{40}", sha)
+          approved = {
+              "manifest.json", "background.js", "order.js",
+              "options.html", "options.js", "popup.html", "popup.js",
+              "icons/icon16.png", "icons/icon48.png", "icons/icon128.png",
+              "docs/README.md", "docs/RELEASE-NOTES.md", "docs/ALPHA-0.9.0.md",
+          }
+          required = {
+              manifest["background"]["service_worker"],
+              manifest["action"]["default_popup"],
+              manifest["options_ui"]["page"],
+              *manifest["icons"].values(),
+              *manifest["action"]["default_icon"].values(),
+          }
+          assert required <= approved, f"Missing manifest paths: {required - approved}"
+          archive = out / f"TabOrbit-{version}-private-test-{sha[:7]}.zip"
+          with ZipFile(archive, "w") as package:
+              for name in sorted(approved):
+                  source = root / PurePosixPath(name)
+                  assert source.is_file() and not source.is_symlink(), name
+                  entry = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                  entry.external_attr = 0o100644 << 16
+                  package.writestr(entry, source.read_bytes(), compress_type=ZIP_DEFLATED)
+              entry = ZipInfo("docs/TEST-BUILD.md", date_time=(1980, 1, 1, 0, 0, 0))
+              entry.external_attr = 0o100644 << 16
+              note = (
+                  "# Private TabOrbit test build\n\n"
+                  f"Version: {version}\n\nSource commit: `{sha}`\n\n"
+                  "This is not an RC, a store installer, or a public release.\n\n"
+                  "Extract the ZIP. Open the browser's Extensions page, enable developer mode, "
+                  "then select Load unpacked and choose the extracted folder that contains manifest.json. "
+                  "Use a separate browser profile rather than replacing your regular installation.\n"
+              )
+              package.writestr(entry, note, compress_type=ZIP_DEFLATED)
+          with ZipFile(archive) as package:
+              assert package.testzip() is None
+              assert set(package.namelist()) == approved | {"docs/TEST-BUILD.md"}
+              assert package.read("manifest.json") == (root / "manifest.json").read_bytes()
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          (out / f"{archive.name}.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+          print(f"{archive.name}: {digest}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taborbit-private-test-${{ github.event.pull_request.head.sha }}
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
