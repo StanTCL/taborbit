@@ -1,4 +1,4 @@
-# TabOrbit v1.0.0 RC
+# TabOrbit v1.1.0 RC
 
 ## Install or upgrade
 
@@ -26,3 +26,9 @@ Open full Settings, then **Settings backup**. Use **Export settings** to save a 
 ## A different position for tabs opened from another tab
 
 In full Settings, set **New tab position** for ordinary foreground tabs. Under **Tabs with an opener**, keep the default or pick a different position for tabs the browser links to an opener. TabOrbit does not inspect page URLs and cannot identify every creation source.
+
+## Set a rule for one window or pause for 15 minutes
+
+Use **Automatic arrangement in this window** in the popup to override the default or leave that window untouched by automation. Manual moves and Undo still work. The override lasts until you close that window or restart the browser.
+
+**Pause for 15 minutes** pauses automatic behaviour across windows. The popup shows the expiry and offers **End timed pause**. Automation resumes on the next eligible event after expiry unless manual pause remains on. The timer survives a worker restart but ends when the browser restarts.

@@ -58,7 +58,7 @@ async function fixture(closeFocus, overrides = {}) {
     },
     storage: {
       sync: {get: async defaults => ({...defaults, ...prefs})},
-      session: {remove: async () => {}},
+      session: {get: async () => ({}), remove: async () => {}},
       onChanged: on('settings'),
     },
     runtime: {onInstalled: on('installed'), onStartup: on('startup'), onMessage: on('message')},
