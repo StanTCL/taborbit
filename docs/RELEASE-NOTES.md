@@ -1,3 +1,10 @@
+# 1.6.0 RC (private candidate)
+
+- Widen the left-click popup from 380 CSS px to a 520 CSS px preferred width. Give quick actions larger buttons and a distinct blue glass panel.
+- Replace the Settings bento grid with a section navigator and a single column of full-width controls. Arrangement no longer competes with an adjacent card.
+- Refine the frosted light and dark surfaces, highlights, spacing and rounded controls. Keep the accessible focus, contrast and reduced-motion fallbacks.
+- No new permissions, migration, browser acceptance run, or public release.
+
 # 1.5.0 RC (private candidate)
 
 - New glass-inspired popup and full-tab Settings with light and dark themes, visible keyboard focus, and high-contrast and reduced-motion support.
