@@ -4,12 +4,12 @@
 
 - **New unpacked install:** Verify the ZIP's SHA-256, extract the ZIP, and open your browser's Extensions page. Enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`.
 - **Existing unpacked install:** Keep a copy of your previous ZIP. Replace the files in the existing extension folder and reload its existing entry on the Extensions page. Do not uninstall first or move the folder if you want to retain the existing extension identity and preferences.
-- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC adds an optional after-close setting and keeps the same permissions.
+- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC adds optional Stage title access; the required permissions are unchanged.
 - This ZIP is not a store installer. See [release notes](RELEASE-NOTES.md) for what was and was not checked.
 
 ## Quick start
 
-Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, smart new tabs, new centred tab, undo, or full Settings. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
+Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, automatic new-tab placement, new centred tab, undo, or full Settings. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
 
 To move the current tab without changing your arrangement, use **Front**, **Centre**, or **Back** under **Move this tab once**. The action works while automation is paused and respects pinned tabs and group boundaries.
 
