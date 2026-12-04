@@ -1,4 +1,9 @@
-# 0.9.13 RC (private candidate)
+# 0.9.14 RC (private candidate)
+
+- Added an optional separate placement for new foreground tabs with a browser-identified opener. Tabs with no known opener and existing installations keep the standard setting.
+- Settings backups include this preference. No new permissions or URL access.
+
+## 0.9.13 RC (private candidate)
 
 - Added local settings export and explicit restore under Settings. The backup contains only supported preferences, never tabs, page titles, URLs, or browsing activity. Invalid backups do not change settings.
 - Includes one-shot movement and optional after-close focus from v0.9.12. No public release.
