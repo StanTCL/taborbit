@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "TabOrbit \u2013 Recent Tabs",
+  "version": "0.9.0",
+  "description": "Keep recently used tabs near the centre, left or right of your tab strip.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "TabOrbit",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "commands": {
+    "toggle-pause": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Pause / resume moving tabs"
+    },
+    "new-centred-tab": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Create a centred tab"
+    },
+    "undo-move": {
+      "suggested_key": {
+        "default": "Alt+Shift+U"
+      },
+      "description": "Undo last individual tab movement"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "version_name": "0.9.0 Alpha"
+}
