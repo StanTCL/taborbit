@@ -1,3 +1,9 @@
+# 1.8.0 RC (private candidate)
+
+- Open Stage side panel once to keep setup and presenter controls available across tab changes. Next, Previous, Back to Demo and End Stage stay within reach.
+- The popup still offers a fallback and shows the current Next shortcut when assigned. Stage remains session-only and window-local.
+- Adds the browser side-panel UI permission, not website or browsing-data access. No public release.
+
 # 1.7.2 RC (private candidate)
 
 - Start uses the exact visible Presentation order and confirms that Chrome selected its first tab. A stale order, missing first step, or unexpected activation is reported instead of silently starting on another tab.

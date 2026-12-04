@@ -2,7 +2,7 @@ name: Private TabOrbit test package
 
 on:
   pull_request:
-    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc', 'work/front-back-placement', 'work/one-shot-active-tab', 'release/v0.9.11-rc-one-shot', 'release/v0.9.12-rc-after-close', 'work/settings-backup', 'work/opener-placement', 'review/v1-readiness', 'release/v1.0.0-rc', 'release/v1.1.0-rc', 'release/v1.2.0-rc', 'release/v1.3.0-rc-stage', 'release/v1.4.0-rc-stage-ux', 'release/v1.5.0-rc-glass', 'release/v1.6.0-rc-glass-refinement', 'release/v1.7.0-rc-monochrome', 'release/v1.7.1-rc-toolbar-focus']
+    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc', 'work/front-back-placement', 'work/one-shot-active-tab', 'release/v0.9.11-rc-one-shot', 'release/v0.9.12-rc-after-close', 'work/settings-backup', 'work/opener-placement', 'review/v1-readiness', 'release/v1.0.0-rc', 'release/v1.1.0-rc', 'release/v1.2.0-rc', 'release/v1.3.0-rc-stage', 'release/v1.4.0-rc-stage-ux', 'release/v1.5.0-rc-glass', 'release/v1.6.0-rc-glass-refinement', 'release/v1.7.0-rc-monochrome', 'release/v1.7.1-rc-toolbar-focus', 'release/v1.7.2-rc-stage-order']
 
 permissions:
   contents: read
@@ -50,7 +50,7 @@ jobs:
           assert re.fullmatch(r"[0-9a-f]{40}", sha)
           approved = {
               "manifest.json", "background.js", "order.js",
-              "options.html", "options.js", "popup.html", "popup.js", "ui.css",
+              "options.html", "options.js", "popup.html", "popup.js", "stage-panel.html", "ui.css",
               "icons/icon16.png", "icons/icon48.png", "icons/icon128.png",
               "docs/README.md", "docs/RELEASE-NOTES.md", "docs/ALPHA-0.9.0.md",
           }
@@ -58,6 +58,7 @@ jobs:
               manifest["background"]["service_worker"],
               manifest["action"]["default_popup"],
               manifest["options_ui"]["page"],
+              manifest["side_panel"]["default_path"],
               "ui.css",
               *manifest["icons"].values(),
               *manifest["action"]["default_icon"].values(),
@@ -66,7 +67,7 @@ jobs:
           is_rc = manifest.get("version_name", "").endswith(" RC")
           if is_rc:
               assert manifest["version_name"] == f"{version} RC"
-              assert manifest["permissions"] == ["storage"]
+              assert manifest["permissions"] == ["storage", "sidePanel"]
               assert manifest.get("optional_permissions") == ["tabs"], "Only optional Stage title access is allowed"
               assert not any(manifest.get(key) for key in (
                   "host_permissions", "optional_host_permissions",
@@ -134,3 +135,21 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
           retention-days: 14
+
+  stage-browser:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v1.8.0-rc-stage-panel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install pinned Playwright and Chrome for Testing
+        run: |
+          npm install --prefix "$RUNNER_TEMP/taborbit-browser" --no-save --ignore-scripts --no-fund --no-audit playwright@1.58.2
+          "$RUNNER_TEMP/taborbit-browser/node_modules/.bin/playwright" install --with-deps chromium --no-shell
+      - name: Exercise Stage in Chrome for Testing on Linux
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/taborbit-browser/node_modules"
+          xvfb-run -a node tests/stage-browser.cjs

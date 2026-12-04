@@ -181,6 +181,6 @@ async function fixture(closeFocus, overrides = {}) {
   const options = read('options.html').match(/<select id="closeFocus">(.+?)<\/select>/)?.[1];
   assert.deepEqual([...options.matchAll(/<option value="([^"]+)">/g)].map(x => x[1]), ['browser', 'last', 'opener']);
   assert.match(read('options.js'), /closeFocus:'browser'/);
-  assert.deepEqual(JSON.parse(read('manifest.json')).permissions, ['storage']);
+  assert.deepEqual(JSON.parse(read('manifest.json')).permissions,['storage','sidePanel']);
   console.log('Post-close focus: opt-in selection, safe fallbacks, event races, Options wiring, and permissions passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

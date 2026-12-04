@@ -126,3 +126,10 @@ details[open]>summary { margin-bottom:8px; }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }
+
+.stage-panel-link { display:block; width:100%; margin-top:9px; }
+.stage-panel { padding:14px 12px; }
+.stage-panel h1 { font-size:1.67rem; }
+.stage-panel .stageList { max-height:190px; }
+.stage-panel #stage-play .row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.stage-panel #stage-play button { min-height:44px; }
