@@ -2,7 +2,7 @@ name: Private TabOrbit test package
 
 on:
   pull_request:
-    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc']
+    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc', 'work/front-back-placement', 'work/one-shot-active-tab']
 
 permissions:
   contents: read
@@ -21,12 +21,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - name: Run browser-free regression checks for the RC
-        if: github.head_ref == 'release/v0.9.9-rc' || github.head_ref == 'work/front-back-placement'
+      - name: Run browser-free code and regression checks
         run: |
-          node tests/order.test.js
-          node tests/settings.test.js
-          node tests/background.test.js
+          set -euo pipefail
+          for source in background.js order.js options.js popup.js; do node --check "$source"; done
+          for suite in tests/*.test.js; do node "$suite"; done
       - name: Build and verify the unpacked-extension ZIP
         env:
           SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
@@ -67,15 +66,27 @@ jobs:
           if is_rc:
               assert manifest["version_name"] == f"{version} RC"
               assert manifest["permissions"] == ["storage"]
+              assert not any(manifest.get(key) for key in (
+                  "optional_permissions", "host_permissions", "optional_host_permissions",
+                  "content_scripts", "externally_connectable",
+              )), "Unexpected permissions or entry points in the RC"
           label = "RC-private" if is_rc else "private-test"
           archive = out / f"TabOrbit-{version}-{label}-{sha[:7]}.zip"
+          payload = {}
           with ZipFile(archive, "w") as package:
               for name in sorted(approved):
                   source = root / PurePosixPath(name)
                   assert source.is_file() and not source.is_symlink(), name
                   entry = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
                   entry.external_attr = 0o100644 << 16
-                  package.writestr(entry, source.read_bytes(), compress_type=ZIP_DEFLATED)
+                  payload[name] = source.read_bytes()
+                  package.writestr(entry, payload[name], compress_type=ZIP_DEFLATED)
+              if is_rc:
+                  guide = (root / "README.md").read_text(encoding="utf-8").replace("](docs/", "](")
+                  payload["docs/FEATURES.md"] = guide.encode("utf-8")
+                  entry = ZipInfo("docs/FEATURES.md", date_time=(1980, 1, 1, 0, 0, 0))
+                  entry.external_attr = 0o100644 << 16
+                  package.writestr(entry, payload["docs/FEATURES.md"], compress_type=ZIP_DEFLATED)
               entry = ZipInfo("docs/TEST-BUILD.md", date_time=(1980, 1, 1, 0, 0, 0))
               entry.external_attr = 0o100644 << 16
               note = (
@@ -87,15 +98,32 @@ jobs:
                   "then select Load unpacked and choose the extracted folder that contains manifest.json. "
                   "Use a separate browser profile rather than replacing your regular installation.\n"
               )
-              package.writestr(entry, note, compress_type=ZIP_DEFLATED)
+              payload["docs/TEST-BUILD.md"] = note.encode("utf-8")
+              package.writestr(entry, payload["docs/TEST-BUILD.md"], compress_type=ZIP_DEFLATED)
+              inventory = {
+                  "source_commit": sha,
+                  "version": version,
+                  "files": {key: hashlib.sha256(value).hexdigest() for key, value in sorted(payload.items())},
+              }
+              inventory_name = "docs/BUILD-CONTENTS.json"
+              payload[inventory_name] = (json.dumps(inventory, indent=2) + "\n").encode("utf-8")
+              entry = ZipInfo(inventory_name, date_time=(1980, 1, 1, 0, 0, 0))
+              entry.external_attr = 0o100644 << 16
+              package.writestr(entry, payload[inventory_name], compress_type=ZIP_DEFLATED)
           with ZipFile(archive) as package:
               assert package.testzip() is None
-              assert set(package.namelist()) == approved | {"docs/TEST-BUILD.md"}
-              assert package.read("manifest.json") == (root / "manifest.json").read_bytes()
+              names = package.namelist()
+              assert len(names) == len(payload) and set(names) == set(payload), "Missing, extra or duplicate ZIP member"
+              for name, digest in inventory["files"].items():
+                  assert hashlib.sha256(package.read(name)).hexdigest() == digest, name
+              assert package.read(inventory_name) == payload[inventory_name]
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           (out / f"{archive.name}.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
           print(f"{archive.name}: {digest}")
           PY
+      - name: Verify the distributable SHA-256
+        working-directory: dist
+        run: sha256sum --check --strict *.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: taborbit-private-test-${{ github.event.pull_request.head.sha }}

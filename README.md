@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v0.9.10 RC.** Private release candidate, not a public store release.
+**Current branch: v0.9.11 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -47,6 +47,7 @@ This is the full feature list for the private release candidate.
 - **Movement cooldown:** Off, 3, 5, or 10 seconds (default: 3). Limits repeated automatic movement of the same tab during ordinary activation.
 - **Startup grace period:** Best-effort 10-second pause in automatic movement on browser startup.
 - **Safe movement:** The extension checks that the active tab, window and tab segment are still eligible before moving. It can briefly retry if the browser is busy with a tab drag.
+- **Move this tab once:** Use **Front**, **Centre**, or **Back** in the toolbar to move just the current tab within its eligible section, without changing your arrangement. This explicit action also works while automation is paused and can be undone.
 - **Undo last move:** Restores the last eligible individual move in the current window via the popup or `Alt+Shift+U`. It does not undo a whole Strict Recency rearrangement. It skips moves that are no longer safe, and does not survive an extension-worker restart in this version.
 
 ### Controls, preferences and privacy
