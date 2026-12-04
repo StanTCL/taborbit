@@ -1,4 +1,10 @@
-# 0.9.10 RC (private candidate)
+# 0.9.11 RC (private candidate)
+
+- Added one-shot Front, Centre and Back toolbar buttons with Undo. They do not change the saved tab arrangement or cross the current tab’s eligible section.
+- The private ZIP now includes the full offline feature guide and a per-file checksum inventory.
+- Browser-free code and package checks only. Not a public release.
+
+## 0.9.10 RC (private candidate)
 
 - Renamed the existing Left and Right arrangement modes to **Move to Front** and **Move to Back** in the toolbar and Settings. Existing saved modes keep working.
 - Added explicit **Front** and **Back** choices for new foreground tabs, independent of the normal arrangement. Both preserve pinned tabs and tab-group boundaries.
