@@ -3,7 +3,12 @@ from pathlib import Path
 import tempfile
 root=Path(__file__).resolve().parents[1]
 with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
-    ctx=p.chromium.launch_persistent_context(profile,executable_path='/usr/bin/chromium',headless=False,ignore_default_args=['--disable-extensions'],args=['--no-sandbox',f'--disable-extensions-except={root}',f'--load-extension={root}'])
+    ctx = p.chromium.launch_persistent_context(
+        profile,
+        channel="chromium",
+        headless=True,
+        args=[f"--disable-extensions-except={root}", f"--load-extension={root}"],
+    )
     worker=ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker',timeout=10000)
     page=ctx.new_page(); page.goto(worker.url.replace('background.js','options.html'))
     expect(page.locator('#delayValue')).to_have_text('2.0 s')
