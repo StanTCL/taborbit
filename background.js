@@ -63,8 +63,11 @@ async function visit(id,w,token,created=null){
     if(JSON.stringify(previous)!==JSON.stringify(recent))await chrome.storage.session.set({[key]:recent});
   }
   const part=segment(tabs,active), ids=part.map(t=>t.id), start=part[0].index;
+  const smartCentre=s.mode==='centre'&&s.centreStyle==='smart';
+  const smartNew=s.smartNew&&s.newPlacement==='smart';
   let stats={};
-  if(s.mode==='centre'&&s.centreStyle==='smart'){
+  // Keep a working set even when ordinary activation uses a different arrangement.
+  if(smartCentre||smartNew){
     const key='focus_'+w;
     // Session storage survives worker suspension, but not a browser restart.
     try{stats=(await chrome.storage.session.get(key))[key]||{};}catch(e){report(e);}
@@ -74,7 +77,12 @@ async function visit(id,w,token,created=null){
   if(created||s.mode!=='centre'||s.centreStyle!=='strict'){
     if(created&&s.newPlacement==='native')return;
     const mode=created&&s.newPlacement==='centre'?'centre':s.mode;
-    const target=created&&s.newPlacement==='adjacent'&&ids.includes(created.parent)?adjacentTarget(ids,id,created.parent):(!created&&mode==='centre'&&s.centreStyle==='smart'?smartTarget(ids,id,stats,Date.now(),s.deadZone,s.clusterSize):!created&&mode==='centre'&&s.centreStyle==='adaptive'?adaptiveTarget(ids,id,recent,s.deadZone,s.clusterSize):stableTarget(ids,id,mode,s.deadZone));
+    const useSmart=created?smartNew:smartCentre;
+    let target;
+    if(created&&s.newPlacement==='adjacent'&&ids.includes(created.parent))target=adjacentTarget(ids,id,created.parent);
+    else if(useSmart)target=smartTarget(ids,id,stats,Date.now(),s.deadZone,s.clusterSize);
+    else if(!created&&mode==='centre'&&s.centreStyle==='adaptive')target=adaptiveTarget(ids,id,recent,s.deadZone,s.clusterSize);
+    else target=stableTarget(ids,id,mode,s.deadZone);
     if(target<0||ids[target]===id)return;
     for(let retry=0;retry<10;retry++){
       if(!await valid(id,w,token))return;

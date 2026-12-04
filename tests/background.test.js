@@ -11,4 +11,24 @@ assert.equal(session.focus_1[4].count,1);assert.equal(session.focus_1[6].count,1
 assert.equal(session.focus_2,undefined);
 handlers.windowRemove(1);await settle();assert.equal(session.focus_1,undefined);
 console.log('Smart Focus survives worker restart and is cleared on window close');
+// Explicit Smart Focus new-tab placement is independent of the regular arrangement.
+timers.clear();
+tabs=Array.from({length:9},(_,i)=>({id:i+1,index:i,windowId:1,active:i===0,pinned:false,groupId:-1}));
+launchWorker();
+prefs={mode:'right',delaySeconds:0,deadZone:0,newPlacement:'smart',instantNew:true,cooldownSeconds:0};
+await activate(9);await fire();assert.equal(session.focus_1[9].count,1);
+await activate(2);await fire();assert.equal(session.focus_1[2].count,1);
+assert.equal(tabs.at(-1).id,2,"ordinary activation still follows the right arrangement");
+tabs.sort((a,b)=>a.id-b.id);tabs.forEach((t,i)=>{t.index=i;t.active=false;});
+session.focus_1={2:{at:Date.now(),count:10,parent:null}};
+const smartTab={id:52,index:tabs.length,windowId:1,active:true,pinned:false,groupId:-1,openerTabId:2};
+tabs.push(smartTab);handlers.created(smartTab);handlers.activate({tabId:52,windowId:1});await settle();await fire();
+assert.equal(tabs.findIndex(t=>t.id===52),4,"explicit Smart Focus chooses the opener-weighted middle, not the right edge or stable middle");
+const normalTab={id:53,index:tabs.length,windowId:1,active:true,pinned:false,groupId:-1,openerTabId:2};
+prefs.smartNew=false;tabs.forEach(t=>t.active=false);tabs.push(normalTab);
+const writesBeforeDisabled=sessionWrites;
+handlers.created(normalTab);handlers.activate({tabId:53,windowId:1});await settle();await fire();
+assert.equal(tabs.at(-1).id,53,"disabled smart placement follows ordinary arrangement");
+assert.equal(sessionWrites,writesBeforeDisabled,"disabled smart placement does not collect a working set");
+console.log('Explicit Smart Focus placement uses opener-aware scoring while ordinary visits keep their selected arrangement');
 console.log('Manual protection, undo and startup suppression passed');console.log('New foreground, background and direct creation passed');console.log('Background mock: adjacent no-op, distant single move, no stable storage writes, stale activation, background window, focus loss and pause passed');})().catch(e=>{console.error(e);process.exitCode=1});
