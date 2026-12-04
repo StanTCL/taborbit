@@ -104,8 +104,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     assert [t["id"] for t in fixture["primary"][-3:]] == [fixture["target"], *fixture["peers"]]
 
     page.evaluate("""async f => {
-        const control = await chrome.tabs.getCurrent();
-        await chrome.tabs.update(control.id, {active:true});
+        // Keep the control tab fixed when unpausing before the foreground test.
+        await chrome.tabs.update(f.pinned, {active:true});
         await chrome.storage.sync.set({
             paused:false, mode:'right', delaySeconds:0,
             smartNew:false, cooldownSeconds:0, manualProtect:false, skipGrouped:true
