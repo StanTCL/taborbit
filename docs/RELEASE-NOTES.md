@@ -1,4 +1,10 @@
-# 0.9.14 RC (private candidate)
+# 1.0.0 RC (private candidate)
+
+- Carries forward the verified v0.9.14 features: Front/Centre/Back arrangement and one-shot moves with Undo, optional after-close focus, settings export/restore, and an optional separate setting for tabs with a known opener.
+- No runtime feature changes from the v0.9.14 readiness baseline. The review checks compatible settings backups, consistent defaults, manifest scope, version ordering and the exact package. It does not verify a live browser install.
+- Private ZIP only. No tag, store submission, or public release.
+
+## 0.9.14 RC (private candidate)
 
 - Added an optional separate placement for new foreground tabs with a browser-identified opener. Tabs with no known opener and existing installations keep the standard setting.
 - Settings backups include this preference. No new permissions or URL access.
