@@ -1,4 +1,10 @@
-# 0.9.9 RC (private candidate)
+# 0.9.10 RC (private candidate)
+
+- Renamed the existing Left and Right arrangement modes to **Move to Front** and **Move to Back** in the toolbar and Settings. Existing saved modes keep working.
+- Added explicit **Front** and **Back** choices for new foreground tabs, independent of the normal arrangement. Both preserve pinned tabs and tab-group boundaries.
+- Verified with browser-free checks. No public release.
+
+## 0.9.9 RC (private candidate)
 
 This candidate carries forward the v0.9.1 Alpha Smart Focus improvements with no changes to extension code, storage keys, or permissions. It restores the full feature guide, updates the install and upgrade instructions, and adds browser-free code and package checks for the private RC ZIP.
 

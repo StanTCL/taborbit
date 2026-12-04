@@ -2,7 +2,7 @@ name: Private TabOrbit test package
 
 on:
   pull_request:
-    branches: [main, 'work/smart-new-placement']
+    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc']
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Run browser-free regression checks for the RC
-        if: github.head_ref == 'release/v0.9.9-rc'
+        if: github.head_ref == 'release/v0.9.9-rc' || github.head_ref == 'work/front-back-placement'
         run: |
           node tests/order.test.js
           node tests/settings.test.js

@@ -81,7 +81,8 @@ async function visit(id,w,token,created=null){
   }
   if(created||s.mode!=='centre'||s.centreStyle!=='strict'){
     if(created&&s.newPlacement==='native'){finishNew();return;}
-    const mode=created&&s.newPlacement==='centre'?'centre':s.mode;
+    const edgeOrCentre=created&&['left','right','centre'].includes(s.newPlacement);
+    const mode=edgeOrCentre?s.newPlacement:s.mode;
     const useSmart=created?smartNew:smartCentre;
     let target;
     if(created&&s.newPlacement==='adjacent'&&ids.includes(created.parent))target=adjacentTarget(ids,id,created.parent);

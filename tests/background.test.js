@@ -37,4 +37,17 @@ handlers.created(normalTab);handlers.activate({tabId:53,windowId:1});await settl
 assert.equal(tabs.at(-1).id,53,"disabled smart placement follows ordinary arrangement");
 assert.equal(sessionWrites,writesBeforeDisabled,"disabled smart placement does not collect a working set");
 console.log('Explicit Smart Focus placement uses opener-aware scoring while ordinary visits keep their selected arrangement');
+// New-tab Front and Back are independent of regular arrangement and respect boundaries.
+for(const [placement,ordinary,insertAt,expected] of [['left','right',3,1],['right','left',1,3]]){
+  timers.clear();
+  tabs=Array.from({length:7},(_,i)=>({id:200+i,index:i,windowId:1,active:false,pinned:i===0,groupId:i>=3&&i<=4?10:-1}));
+  const newTab={id:250,index:insertAt,windowId:1,active:true,pinned:false,groupId:-1};
+  tabs.splice(insertAt,0,newTab); tabs.forEach((t,i)=>t.index=i);
+  launchWorker(); prefs={mode:ordinary,newPlacement:placement,delaySeconds:0,instantNew:true,cooldownSeconds:0};
+  handlers.created(newTab);handlers.activate({tabId:250,windowId:1});await settle();await fire();
+  assert.equal(tabs[expected].id,250,"new tab follows explicit placement rather than ordinary arrangement");
+  assert.equal(tabs[0].id,200,"pinned tab stays at the front");
+  assert.deepEqual(tabs.slice(4,6).map(t=>t.id),[203,204],"group stays in place");
+}
+console.log('Explicit Front and Back stay inside the eligible tab section');
 console.log('Manual protection, undo and startup suppression passed');console.log('New foreground, background and direct creation passed');console.log('Background mock: adjacent no-op, distant single move, no stable storage writes, stale activation, background window, focus loss and pause passed');})().catch(e=>{console.error(e);process.exitCode=1});
