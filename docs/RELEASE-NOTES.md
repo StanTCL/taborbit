@@ -1,4 +1,10 @@
-# 0.9.1 Alpha (private test build)
+# 0.9.9 RC (private candidate)
+
+This candidate carries forward the v0.9.1 Alpha Smart Focus improvements with no changes to extension code, storage keys, or permissions. It restores the full feature guide, updates the install and upgrade instructions, and adds browser-free code and package checks for the private RC ZIP.
+
+For an unpacked upgrade, replace the files **in the existing extension folder** and reload the existing entry. Do not remove the extension or switch folders if you want to keep the existing extension identity and settings. Keep the previous ZIP on hand in case you need to restore it. Browser install and upgrade tests were not repeated for this candidate; the earlier v0.9.1 Chromium run is historical evidence only. No public release or store submission.
+
+## 0.9.1 Alpha (private test build)
 
 - The Smart Focus new-tab option now scores opener and recent-tab history, independent of your usual centre, left, or right arrangement.
 - Smart Focus keeps its bounded per-window working set across extension worker restarts within the same browser session. It is cleared when the window closes and is not a persistent browsing log.

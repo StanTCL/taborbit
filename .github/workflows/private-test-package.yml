@@ -2,7 +2,7 @@ name: Private TabOrbit test package
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'work/smart-new-placement']
 
 permissions:
   contents: read
@@ -21,6 +21,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Run browser-free regression checks for the RC
+        if: github.head_ref == 'release/v0.9.9-rc'
+        run: |
+          node tests/order.test.js
+          node tests/settings.test.js
+          node tests/background.test.js
       - name: Build and verify the unpacked-extension ZIP
         env:
           SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
@@ -57,7 +63,12 @@ jobs:
               *manifest["action"]["default_icon"].values(),
           }
           assert required <= approved, f"Missing manifest paths: {required - approved}"
-          archive = out / f"TabOrbit-{version}-private-test-{sha[:7]}.zip"
+          is_rc = manifest.get("version_name", "").endswith(" RC")
+          if is_rc:
+              assert manifest["version_name"] == f"{version} RC"
+              assert manifest["permissions"] == ["storage"]
+          label = "RC-private" if is_rc else "private-test"
+          archive = out / f"TabOrbit-{version}-{label}-{sha[:7]}.zip"
           with ZipFile(archive, "w") as package:
               for name in sorted(approved):
                   source = root / PurePosixPath(name)
@@ -70,7 +81,8 @@ jobs:
               note = (
                   "# Private TabOrbit test build\n\n"
                   f"Version: {version}\n\nSource commit: `{sha}`\n\n"
-                  "This is not an RC, a store installer, or a public release.\n\n"
+                  + ("Private release candidate. No browser testing was run for this build.\n\n" if is_rc else "Private test build, not a release candidate.\n\n")
+                  + "This is not a store installer or a public release.\n\n"
                   "Extract the ZIP. Open the browser's Extensions page, enable developer mode, "
                   "then select Load unpacked and choose the extracted folder that contains manifest.json. "
                   "Use a separate browser profile rather than replacing your regular installation.\n"
