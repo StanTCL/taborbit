@@ -112,7 +112,7 @@ const report=e=>console.warn("TabOrbit:",e);
 const settings=()=>chrome.storage.sync.get(DEFAULTS);
 // Stage state contains only selected open-tab IDs and lasts for the browser session.
 const STAGE_LIMIT=32;
-const STAGE_ACTIONS=new Set(['stage-state','stage-add','stage-start','stage-prev','stage-next','stage-return','stage-end','stage-clear']);
+const STAGE_ACTIONS=new Set(['stage-state','stage-set-queue','stage-add','stage-start','stage-prev','stage-next','stage-return','stage-end','stage-clear']);
 const stageKey=w=>'stage_'+w;
 async function readStage(w){
   const key=stageKey(w);
@@ -128,7 +128,7 @@ function stageSummary(state,live){
     canPrev:state.active&&state.tabs.slice(0,index).some(id=>live.has(id)),
     canNext:state.active&&state.tabs.slice(index+1).some(id=>live.has(id))};
 }
-function stageAction(action,expectedWindow){
+function stageAction(action,expectedWindow,requestedTabs,includeChoices=false){
   if(!STAGE_ACTIONS.has(action))return Promise.resolve({ok:false,error:'Unknown Stage command.'});
   return enqueue(async()=>{
     try{
@@ -137,14 +137,25 @@ function stageAction(action,expectedWindow){
       if(!Number.isInteger(w)||(expectedWindow!==undefined&&expectedWindow!==w)||!(await chrome.windows.get(w)).focused)
         return {ok:false,error:'Open Stage in the window you want to present.'};
       const [state,rows]=await Promise.all([readStage(w),chrome.tabs.query({windowId:w})]);
-      const live=new Set(rows.filter(t=>t.windowId===w).map(t=>t.id));
-      const say=(s,message)=>({ok:true,...stageSummary(s,live),message});
-      const fail=error=>({ok:false,...stageSummary(state,live),error});
+      const choices=rows.filter(t=>t.windowId===w&&Number.isInteger(t.id)&&t.id>=0).sort((a,b)=>a.index-b.index)
+        .map(t=>({id:t.id,index:t.index,title:includeChoices&&typeof t.title==='string'?t.title.trim().slice(0,160):''}));
+      const live=new Set(choices.map(t=>t.id));
+      // The browser only supplies titles when it allows access. Never read URLs or persist labels.
+      const describe=s=>({...stageSummary(s,live),queue:s.tabs.slice(),choices,detour:s.active&&origin.id!==s.cursor});
+      const say=(s,message)=>({ok:true,...describe(s),message});
+      const fail=error=>({ok:false,...describe(state),error});
       const save=async(next,message)=>{
         await chrome.storage.session.set({[stageKey(w)]:next});
         return say(next,message);
       };
       if(action==='stage-state')return say(state);
+      if(action==='stage-set-queue'){
+        if(state.active)return fail('End Stage before editing the queue.');
+        if(!Array.isArray(requestedTabs)||requestedTabs.length>STAGE_LIMIT||
+          new Set(requestedTabs).size!==requestedTabs.length||requestedTabs.some(id=>!live.has(id)))
+          return fail('A tab closed, moved, or the queue reached its 32-tab limit. Review your picks.');
+        return save({tabs:requestedTabs.slice(),cursor:null,active:false},'Queue updated.');
+      }
       if(action==='stage-add'){
         if(state.active)return fail('End Stage before editing the queue.');
         const tabs=state.tabs.filter(id=>live.has(id));
@@ -526,7 +537,7 @@ chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel()
 chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   if(sender.id!==chrome.runtime.id)return;
   const position=msg?.position;
-  const task=STAGE_ACTIONS.has(msg?.action)?()=>stageAction(msg.action,msg.windowId):
+  const task=STAGE_ACTIONS.has(msg?.action)?()=>stageAction(msg.action,msg.windowId,msg.tabs,true):
     msg?.action==='movement-reason'?describeCurrentMovement:
     msg?.action==='undo'?undo:
     msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:

@@ -32,9 +32,10 @@ assert.throws(() => invoke({...older,settings:{mode:'right',host_permissions:['<
 const manifest = JSON.parse(read('manifest.json'));
 assert.equal(manifest.manifest_version, 3);
 assert.deepEqual(manifest.permissions, ['storage']);
-for (const key of ['host_permissions','optional_host_permissions','optional_permissions','content_scripts','externally_connectable']) {
+for (const key of ['host_permissions','optional_host_permissions','content_scripts','externally_connectable']) {
   assert.ok(!manifest[key], 'Unexpected manifest reach: ' + key);
 }
+assert.deepEqual(manifest.optional_permissions, ['tabs'], 'Only optional, user-controlled Stage title access is allowed');
 const tuple = s => s.split('.').map(Number);
 const newer = (next, last) => {
   const firstDiff = tuple(next).map((n,i) => n - (tuple(last)[i] ?? 0)).find(n => n !== 0);

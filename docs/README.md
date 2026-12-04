@@ -1,15 +1,15 @@
-# TabOrbit v1.3.0 RC
+# TabOrbit v1.4.0 RC
 
 ## Install or upgrade
 
 - **New unpacked install:** Verify the ZIP's SHA-256, extract the ZIP, and open your browser's Extensions page. Enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`.
 - **Existing unpacked install:** Keep a copy of your previous ZIP. Replace the files in the existing extension folder and reload its existing entry on the Extensions page. Do not uninstall first or move the folder if you want to retain the existing extension identity and preferences.
-- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC adds an optional after-close setting and keeps the same permissions.
+- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC adds optional Stage title access; the required permissions are unchanged.
 - This ZIP is not a store installer. See [release notes](RELEASE-NOTES.md) for what was and was not checked.
 
 ## Quick start
 
-Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, smart new tabs, new centred tab, undo, or full Settings. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
+Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, automatic new-tab placement, new centred tab, undo, or full Settings. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
 
 To move the current tab without changing your arrangement, use **Front**, **Centre**, or **Back** under **Move this tab once**. The action works while automation is paused and respects pinned tabs and group boundaries.
 
@@ -41,7 +41,9 @@ Open **Automatic placement** in the popup to see why the current tab did or didn
 
 ## Run a demo with Stage
 
-1. In one window, open each tab you want to present. Select them in demo order and click **Stage → Add current tab** on each.
+1. In one window, open your demo tabs. In TabOrbit, expand **Set up Stage**, tick the tabs you want, and drag them into order or use ↑ / ↓. Select **Show tab titles** only if you want names instead of tab-strip numbers; this uses Chrome’s optional Tabs permission. TabOrbit never saves titles or reads URLs.
 2. Select **Start Stage**. Use **Previous**, **Next**, or the suggested **Alt+Shift+D** shortcut for Next. Change the shortcut or assign one to **Back to Demo** in the browser’s extension shortcuts page.
 3. If you leave the current demo tab to answer a question, click **Back to Demo** to return to the same step. If that tab was closed or moved, use **Next** or **Previous** for a still-open step.
 4. Select **End Stage** to restore automatic placement in this window. The queue does not survive closing this window or restarting the browser. Stage is not a screen-sharing privacy control.
+
+To open a separate tab, click **+ New centred tab** at the top of the popup. It won’t join the presentation queue.

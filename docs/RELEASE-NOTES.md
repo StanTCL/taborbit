@@ -1,3 +1,11 @@
+# 1.4.0 RC (private candidate)
+
+- Set up Stage in one panel: tick open tabs, drag the queue into order, or reorder with keyboard-accessible buttons.
+- See the current presentation step and get a prominent Back to Demo action on detours.
+- Optional Chrome Tabs permission displays titles without storing them. Numbered tabs work without it; TabOrbit does not read URLs.
+- One-click **+ New centred tab** at the top, with clearer automatic-placement wording. Opening a new tab does not add it to the Stage queue.
+- No public release, saved decks, or browser acceptance testing.
+
 # 1.3.0 RC (private candidate)
 
 - Added an opt-in Stage prototype: queue open tabs in one window, present in order, and return to the current step after a detour.
