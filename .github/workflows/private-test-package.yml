@@ -2,7 +2,7 @@ name: Private TabOrbit test package
 
 on:
   pull_request:
-    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc', 'work/front-back-placement', 'work/one-shot-active-tab', 'release/v0.9.11-rc-one-shot', 'release/v0.9.12-rc-after-close', 'work/settings-backup']
+    branches: [main, 'work/smart-new-placement', 'release/v0.9.9-rc', 'work/front-back-placement', 'work/one-shot-active-tab', 'release/v0.9.11-rc-one-shot', 'release/v0.9.12-rc-after-close', 'work/settings-backup', 'work/opener-placement']
 
 permissions:
   contents: read
