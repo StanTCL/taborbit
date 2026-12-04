@@ -93,12 +93,12 @@ async function initStage(){
   if(!Number.isInteger(w)||w<0)throw Error('No current browser window.');
   const status=$('stage-status'), progress=$('stage-progress');
   const pick=$('stage-tabs'), ordered=$('stage-queue'), titles=$('stage-titles');
-  const actions=['add','start','prev','next','return','end','clear'];
+  const actions=['add','start','prev','next','return','end','clear','prune'];
   const permission={permissions:['tabs']};
   let result,busy=false,titleAccess=false,dragged=null;
   const request=(action,tabs)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w,tabs});
   const node=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
-  const labelFor=t=>t.title||('Tab '+(t.index+1));
+  const labelFor=t=>t.title||('Tab-strip position '+(t.index+1));
   const key=(type,id)=>type+'-'+id;
   function renderStage(){
     const focused=document.activeElement?.dataset?.stageKey;
@@ -110,9 +110,10 @@ async function initStage(){
     $('stage-play').hidden=!active;
     panel.querySelector('summary').textContent=active?'Stage is live':'Set up Stage';
     for(const name of actions)$('stage-'+name).disabled=!valid||busy||
-      ({add:active||result?.available>=32,start:active||!result?.available,prev:!result?.canPrev,next:!result?.canNext,
-      return:!active||!result?.currentAvailable,end:!active,clear:active||!result?.total})[name];
+      ({add:active||result?.available>=32||result?.available!==result?.total,start:active||!result?.choices?.some(t=>t.id===result.queue[0]),prev:!result?.canPrev,next:!result?.canNext,
+      return:!active||!result?.currentAvailable,end:!active,clear:active||!result?.total,prune:active||result?.available===result?.total})[name];
     if(!valid){progress.textContent=result?.error||'Stage is unavailable in this window.';return;}
+    $('stage-prune').hidden=active||result.available===result.total;
     const byId=new Map(result.choices.map(t=>[t.id,t]));
     const liveQueue=result.queue.filter(id=>byId.has(id));
     const format=id=>byId.has(id)?labelFor(byId.get(id)):'Tab unavailable';
@@ -124,7 +125,8 @@ async function initStage(){
       $('stage-next').classList.toggle('primary',!result.detour);
       return;
     }
-    progress.textContent=liveQueue.length+' of 32 queued';
+    const first=result.queue[0];
+    progress.textContent=result.total?result.total+' queued · Starts at step 1: '+format(first):'0 queued · Pick the tabs you want to present.';
     titles.hidden=!chrome.permissions?.request;
     titles.disabled=busy;
     titles.textContent=titleAccess?'Hide tab titles':'Show tab titles';
@@ -133,13 +135,18 @@ async function initStage(){
       const row=node('li',''), label=node('label',''), check=node('input','');
       check.type='checkbox';
       check.checked=liveQueue.includes(tab.id);
-      check.disabled=busy||(!check.checked&&liveQueue.length>=32);
+      check.disabled=busy||liveQueue.length!==result.total||(!check.checked&&liveQueue.length>=32);
       check.dataset.stageKey=key('pick',tab.id);
       label.append(check,document.createTextNode(' '+labelFor(tab)));
       row.append(label);pick.append(row);
-      check.onchange=()=>run('set-queue',check.checked?[...liveQueue,tab.id]:liveQueue.filter(id=>id!==tab.id));
+      check.onchange=()=>{
+        if(busy){check.checked=result.queue.includes(tab.id);return;}
+        return run('set-queue',check.checked?[...liveQueue,tab.id]:liveQueue.filter(id=>id!==tab.id));
+      };
     }
-    liveQueue.forEach((id,index)=>{
+    if(liveQueue.length!==result.total){
+      for(const id of result.queue)ordered.append(node('li',format(id)));
+    }else liveQueue.forEach((id,index)=>{
       const row=node('li',format(id));
       row.draggable=!busy;
       const reorder=target=>{
@@ -191,7 +198,11 @@ async function initStage(){
     finally{busy=false;renderStage();}
     if(action!=='state'&&document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
   }
-  for(const name of actions)$('stage-'+name).onclick=()=>run(name);
+  for(const name of actions)$('stage-'+name).onclick=()=>{
+    if(name==='start')return run('start',result?.queue.slice());
+    if(name==='prune')return run('set-queue',result.queue.filter(id=>result.choices.some(t=>t.id===id)));
+    return run(name);
+  };
   titles.onclick=async()=>{
     if(busy)return;
     try{
