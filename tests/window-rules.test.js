@@ -113,6 +113,7 @@ function fixture(){
   await both.message('set-window-rule',1,'left');
   both.session.timedPauseUntil=Date.now()+60_000;
   await both.activate(106);await both.fire();
+  assert.equal((await both.message('movement-reason',1)).reason,'timed-pause');
   assert.equal(both.find(106).index,6,'timed pause suppresses the per-window Front rule');
   both.session.timedPauseUntil=Date.now()-1;
   await both.activate(105);await both.fire();
@@ -120,6 +121,7 @@ function fixture(){
   await both.message('set-window-rule',1,'untouched');
   await both.activate(104);await both.fire();
   assert.notEqual(both.find(104).index,0,'untouched remains in force after timer expiry');
+  assert.equal((await both.message('movement-reason',1)).reason,'window-untouched');
 
   const p=fixture();
   p.windows.get(1)[0].pinned=true;
