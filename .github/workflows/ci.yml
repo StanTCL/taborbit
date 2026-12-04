@@ -1,0 +1,36 @@
+name: TabOrbit CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [order, settings, background, smart]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/${{ matrix.suite }}.test.js
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Run extension smoke test in bundled Chromium
+        run: |
+          sudo apt-get install -y xvfb
+          # Existing smoke test explicitly selects system Chromium; use Playwright's bundled binary instead.
+          sed -i "s@executable_path='/usr/bin/chromium',@channel='chromium',@" tests/browser.test.py
+          xvfb-run -a python tests/browser.test.py
