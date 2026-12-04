@@ -1,4 +1,10 @@
-# 1.0.0 RC (private candidate)
+# 1.1.0 RC (private candidate)
+
+- Added per-window automatic arrangement and opt-out rules that inherit the default unless changed.
+- Added a 15-minute timed pause, independent of manual pause. Manual moves and Undo still work.
+- Regression checks cover pause taking precedence over window rules and resuming the eligible window’s rule after expiry. No new permissions or browser testing. No public release.
+
+## 1.0.0 RC (private candidate)
 
 - Carries forward the verified v0.9.14 features: Front/Centre/Back arrangement and one-shot moves with Undo, optional after-close focus, settings export/restore, and an optional separate setting for tabs with a known opener.
 - No runtime feature changes from the v0.9.14 readiness baseline. The review checks compatible settings backups, consistent defaults, manifest scope, version ordering and the exact package. It does not verify a live browser install.
