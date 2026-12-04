@@ -1,4 +1,4 @@
-# TabOrbit v0.9.10 RC
+# TabOrbit v0.9.11 RC
 
 ## Install or upgrade
 
@@ -11,6 +11,8 @@
 
 Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, smart new tabs, new centred tab, undo, or full Settings. Stable Centre is the default. Adaptive Centre favours familiar neighbours; Strict Recency can move several tabs; Smart Focus weights recency, frequency and opener relationships. **Move to Front** and **Move to Back** use the first and last eligible positions. In Settings, **New tab position** also offers Front and Back independently. Neither option crosses pinned tabs or group boundaries.
 
+To move the current tab without changing your arrangement, use **Front**, **Centre**, or **Back** under **Move this tab once**. The action works while automation is paused and respects pinned tabs and group boundaries.
+
 Keyboard shortcuts: **Alt+Shift+R** pause/resume, **Alt+Shift+T** create a centred tab, **Alt+Shift+U** undo the last individual move. Pinned tabs are not moved. TabOrbit respects tab-group boundaries and only arranges the focused window. The browser controls tab strip scrolling and visible centring.
 
-See the repository README for the full feature list. This package was checked without launching a browser.
+The RC ZIP includes a full offline feature guide in `docs/FEATURES.md` and a verified file inventory in `docs/BUILD-CONTENTS.json`. This package was checked without launching a browser.
