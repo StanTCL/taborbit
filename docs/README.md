@@ -13,4 +13,4 @@ Use the toolbar for pause, arrangement mode, focus duration, centre tolerance, s
 
 Keyboard shortcuts: **Alt+Shift+R** pause/resume, **Alt+Shift+T** create a centred tab, **Alt+Shift+U** undo the last individual move. Pinned tabs are not moved. TabOrbit respects tab-group boundaries and only arranges the focused window. The browser controls tab strip scrolling and visible centring.
 
-See the repository README for the full feature list. This package was checked without launching a browser.
+The RC ZIP includes a full offline feature guide in `docs/FEATURES.md` and a verified file inventory in `docs/BUILD-CONTENTS.json`. This package was checked without launching a browser.
