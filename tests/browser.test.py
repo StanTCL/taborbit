@@ -3,6 +3,16 @@ from pathlib import Path
 import tempfile
 import time
 root=Path(__file__).resolve().parents[1]
+
+def wait_for_browser_value(page, predicate, arg=None, timeout=10000):
+    """Poll the resolved browser API result, not the Promise returned by a predicate."""
+    deadline = time.monotonic() + timeout / 1000
+    while time.monotonic() < deadline:
+        if page.evaluate(predicate, arg):
+            return
+        page.wait_for_timeout(25)
+    raise AssertionError(f"Timed out waiting for the browser state: {predicate}")
+
 with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     ctx = p.chromium.launch_persistent_context(
         profile,
@@ -48,7 +58,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     async_seen = """async ([key, id]) =>
         Boolean((await chrome.storage.session.get(key))[key]?.[id]?.count)
     """
-    page.wait_for_function(async_seen, arg=[key, first], timeout=10000)
+    wait_for_browser_value(page, async_seen, arg=[key, first], timeout=10000)
     cdp = ctx.new_cdp_session(page)
     versions = {}
 
@@ -72,7 +82,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     cdp.send("ServiceWorker.stopWorker", {"versionId": version_id})
     await_worker_status("stopped", version_id)
     page.evaluate("id => chrome.tabs.update(id, {active: true})", second)
-    page.wait_for_function(async_seen, arg=[key, second], timeout=10000)
+    wait_for_browser_value(page, async_seen, arg=[key, second], timeout=10000)
     assert page.evaluate(async_seen, [key, first]), "Smart Focus history was lost across restart"
     cdp.detach()
     print("Chromium: Smart Focus survived an actual extension worker stop and restart")
@@ -129,7 +139,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         await chrome.tabs.update(f.secondary[1].id, {active:true});
         await chrome.tabs.update(f.target, {active:true});
     }""", fixture)
-    page.wait_for_function("""async f => {
+    wait_for_browser_value(page, """async f => {
         const tabs = await chrome.tabs.query({windowId:f.windowId});
         return (await chrome.tabs.get(f.target)).index === tabs.length-1;
     }""", arg=fixture, timeout=10000)
@@ -166,7 +176,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     expect(page.locator("#paused")).to_be_checked()
     page.locator("#mode").select_option("right")
     page.locator("#newPlacement").select_option("smart")
-    page.wait_for_function("""async () => {
+    wait_for_browser_value(page, """async () => {
         const s = await chrome.storage.sync.get(['mode','newPlacement']);
         return s.mode === 'right' && s.newPlacement === 'smart';
     }""", timeout=10000)
@@ -193,7 +203,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         return {windowId:w, opener:opener.id, before, appendAt:existing[8].index + 1};
     }""")
     # Let the unpause path finish while the pinned control is still active.
-    page.wait_for_function("""async () =>
+    wait_for_browser_value(page, """async () =>
         (await chrome.action.getTitle({})).includes('right')
     """, timeout=10000)
     # Capture public browser API events for just this disposable test profile.
@@ -212,19 +222,21 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     list_unpinned = """async w => (await chrome.tabs.query({windowId:w, pinned:false}))
         .sort((a,b) => a.index-b.index).map(t => t.id)
     """
-    page.wait_for_function("""async f => {
+    wait_for_browser_value(page, """async f => {
         const tabs = (await chrome.tabs.query({windowId:f.windowId, pinned:false}))
             .sort((a,b) => a.index-b.index);
         return tabs[4]?.id === f.created;
     }""", arg=fixture, timeout=10000)
     before = fixture["before"]
+    # Let any duplicate activation or movement events drain before asserting order.
+    page.wait_for_timeout(150)
     expected = [*before[:4], fixture["created"], *before[4:]]
     actual = page.evaluate(list_unpinned, fixture["windowId"])
     if actual != expected:
         print(f"Smart Focus Chromium event order: {page.evaluate('globalThis.smartEvents')}")
         raise AssertionError(f"Smart Focus tab order mismatch: expected {expected}, got {actual}")
     page.evaluate("id => chrome.tabs.update(id, {active:true})", fixture["opener"])
-    page.wait_for_function("""async f => {
+    wait_for_browser_value(page, """async f => {
         const tabs = (await chrome.tabs.query({windowId:f.windowId, pinned:false}))
             .sort((a,b) => a.index-b.index);
         return tabs[tabs.length-1]?.id === f.opener;
