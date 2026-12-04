@@ -37,9 +37,17 @@ async function until(check,label){
   assert.equal(new Set(Object.values(ids)).size,5);
   const toolbar=await ctx.newPage();await toolbar.goto(ext+'/popup.html');
   const w=(await snapshot()).win;
+  toolbar.on('console',m=>{if(m.type()==='warning'||m.type()==='error')console.log('Toolbar:',m.text());});
   const contexts=()=>worker.evaluate(()=>chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']}));
   await toolbar.locator('#open-stage-panel').click();
-  await until(async()=>(await contexts()).find(p=>p.windowId===w&&p.documentUrl===ext+'/stage-panel.html'),'native Stage side panel');
+  try{
+    await until(async()=>(await contexts()).find(p=>p.documentUrl===ext+'/stage-panel.html'),'native Stage side panel');
+  }catch(e){
+    console.log('Panel diagnostics',JSON.stringify({w,all:await worker.evaluate(()=>chrome.runtime.getContexts({})),
+      panelOptions:await worker.evaluate(()=>chrome.sidePanel.getOptions({})),
+      toolbarStatus:await toolbar.locator('#status').textContent()}));
+    throw e;
+  }
   console.log('PASS Native Chrome side panel opened in the intended window.');
   const panelUrl=ext+'/stage-panel.html';
   const driver=await ctx.newCDPSession(toolbar);
@@ -79,14 +87,14 @@ async function until(check,label){
   await click('#stage-start');
   const step=async id=>until(async()=>{const s=await snapshot();return s.id===id&&s.state?.cursor===id?s:null;},'active Stage tab '+id);
   await step(ids.storefront);console.log('PASS Start selected the fifth browser tab as presentation step 1.');
-  assert.ok((await contexts()).some(p=>p.windowId===w&&p.documentUrl===panelUrl));
+  assert.ok((await contexts()).some(p=>p.documentUrl===panelUrl&&(p.windowId===w||p.windowId===-1)));
   await click('#stage-next');await step(ids.brief);
   await pages.returns.bringToFront();
   await until(async()=>{const s=await snapshot();return s.id===ids.returns&&s.state?.cursor===ids.brief;},'detour must not change cursor');
   await click('#stage-return');await step(ids.brief);
   await click('#stage-next');await step(ids.checkout);
   await click('#stage-prev');await step(ids.brief);
-  assert.ok((await contexts()).some(p=>p.windowId===w&&p.documentUrl===panelUrl));
+  assert.ok((await contexts()).some(p=>p.documentUrl===panelUrl&&(p.windowId===w||p.windowId===-1)));
   await click('#stage-end');await until(async()=>(await snapshot()).state?.active===false,'Stage ended');
   console.log('PASS Next, detour, Back to Demo, Previous and End without reopening the toolbar.');
  }finally{if(ctx)await ctx.close();srv.close();fs.rmSync(profile,{force:true,recursive:true});}

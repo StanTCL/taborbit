@@ -244,7 +244,8 @@ async function init(){
     chrome.windows.getCurrent().then(w=>{
       if(!Number.isInteger(w?.id)||w.id<0)return;
       openPanel.hidden=false;
-      openPanel.onclick=()=>chrome.sidePanel.open({windowId:w.id}).catch(()=>{
+      openPanel.onclick=()=>chrome.sidePanel.open({windowId:w.id}).catch(e=>{
+        console.warn('TabOrbit Stage panel:',e?.message||String(e));
         $('status').textContent='Could not open the side panel. Use Set up Stage or the Next shortcut.';
       });
     }).catch(()=>{});
