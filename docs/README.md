@@ -1,10 +1,10 @@
-# TabOrbit v1.7.2 RC
+# TabOrbit v1.8.0 RC
 
 ## Install or upgrade
 
 - **New unpacked install:** Verify the ZIP's SHA-256, extract the ZIP, and open your browser's Extensions page. Enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`.
 - **Existing unpacked install:** Keep a copy of your previous ZIP. Replace the files in the existing extension folder and reload its existing entry on the Extensions page. Do not uninstall first or move the folder if you want to retain the existing extension identity and preferences.
-- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. This RC changes the interface, not the permissions or settings format.
+- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. The new side-panel permission lets Stage stay open while tabs change; the settings format is unchanged.
 - This ZIP is not a store installer. See [release notes](RELEASE-NOTES.md) for what was and was not checked.
 
 ## Quick start
@@ -41,7 +41,7 @@ Open **This window → Why did this tab move?** in the popup to see why the curr
 
 ## Run a demo with Stage
 
-1. In one window, open your demo tabs. In TabOrbit, expand **Set up Stage**, tick the tabs you want, and drag them into order or use ↑ / ↓. Select **Show tab titles** only if you want names instead of tab-strip numbers; this uses Chrome’s optional Tabs permission. TabOrbit never saves titles or reads URLs.
+1. In one window, open your demo tabs. In TabOrbit, choose **Open Stage side panel**, tick the tabs you want, and drag them into order or use ↑ / ↓. Select **Show tab titles** only if you want names instead of tab-strip numbers; this uses Chrome’s optional Tabs permission. TabOrbit never saves titles or reads URLs.
 2. Check **Starts at step 1**, then select **Start Stage**. Use **Previous**, **Next**, or the suggested **Alt+Shift+D** shortcut for Next. Change the shortcut or assign one to **Back to Demo** in the browser’s extension shortcuts page.
 3. If you leave the current demo tab to answer a question, click **Back to Demo** to return to the same step. If that tab was closed or moved, use **Next** or **Previous** for a still-open step.
 4. Select **End Stage** to restore automatic placement in this window. The queue does not survive closing this window or restarting the browser. Stage is not a screen-sharing privacy control.

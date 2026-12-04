@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TabOrbit Stage</title><link rel="stylesheet" href="ui.css"></head>
+<body class="stage-panel">
+<header class="app-header"><div class="brand"><span class="brand-mark" aria-hidden="true">TO</span><div><h1>Stage</h1><p>TabOrbit presenter controls</p></div></div></header>
+<main>
+<p>Set up your queue once. These controls stay open when you switch tabs.</p>
+<details open id="stage-controls" class="panel stageBlock"><summary>Set up Stage</summary>
+<p id="stage-progress" role="status"></p>
+<div id="stage-setup">
+<p>Pick tabs from this window. Start Stage opens step 1 in Presentation order, regardless of tab-strip position.</p>
+<button id="stage-titles" type="button" hidden>Show tab titles</button>
+<small id="stage-titles-help" hidden>Optional Chrome permission. TabOrbit only displays titles here; it doesn’t save them or use URLs.</small>
+<h2 id="stage-tabs-label">Open tabs in this window</h2>
+<ul id="stage-tabs" class="stageList" aria-labelledby="stage-tabs-label"></ul>
+<h2 id="stage-queue-label">Presentation order</h2><p class="notice">Drag or use the arrow buttons to change this order.</p>
+<ol id="stage-queue" class="stageList" aria-labelledby="stage-queue-label"></ol>
+<div class="row"><button id="stage-add" type="button" disabled>Add current tab</button><button id="stage-start" class="primary" type="button" disabled>Start Stage</button><button id="stage-clear" type="button" disabled>Clear queue</button><button id="stage-prune" type="button" hidden disabled>Remove unavailable steps</button></div>
+</div>
+<div id="stage-play" hidden>
+<div class="row"><button id="stage-return" class="primary" type="button" disabled>Back to Demo</button><button id="stage-next" type="button" disabled>Next</button><button id="stage-prev" type="button" disabled>Previous</button><button id="stage-end" type="button" disabled>End Stage</button></div>
+</div><p id="stage-shortcut" class="notice"></p><p id="stage-status" role="status"></p></details>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

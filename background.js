@@ -131,7 +131,7 @@ function stageSummary(state,live){
 // The native toolbar can report the browser as unfocused while keeping its popup open.
 function isToolbarPopup(sender){
   return !sender.tab&&(!sender.documentLifecycle||sender.documentLifecycle==='active')&&
-    typeof chrome.runtime.getURL==='function'&&sender.url===chrome.runtime.getURL('popup.html');
+    typeof chrome.runtime.getURL==='function'&&['popup.html','stage-panel.html'].some(page=>sender.url===chrome.runtime.getURL(page));
 }
 async function isBoundWindow(id,fromToolbar=false){
   if(!Number.isInteger(id)||id<0)return false;

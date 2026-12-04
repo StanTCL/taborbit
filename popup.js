@@ -95,7 +95,8 @@ async function initStage(){
   const pick=$('stage-tabs'), ordered=$('stage-queue'), titles=$('stage-titles');
   const actions=['add','start','prev','next','return','end','clear','prune'];
   const permission={permissions:['tabs']};
-  let result,busy=false,titleAccess=false,dragged=null;
+  const persistent=document.body?.classList?.contains('stage-panel');
+  let result,busy=false,needsRefresh=false,titleAccess=false,dragged=null;
   const request=(action,tabs)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w,tabs});
   const node=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
   const labelFor=t=>t.title||('Tab-strip position '+(t.index+1));
@@ -192,12 +193,30 @@ async function initStage(){
     try{
       const response=await request(action,tabs);
       if(Number.isInteger(response?.total)||action==='state')result=response;
-      status.textContent=response?.error||response?.message||'';
+      if(action!=='state'||response?.error)status.textContent=response?.error||response?.message||'';
       if(!response&&action!=='state')status.textContent='Stage did not respond. Try reopening TabOrbit.';
     }catch{status.textContent='Stage is unavailable. Reopen TabOrbit and try again.';}
-    finally{busy=false;renderStage();}
+    finally{
+      busy=false;renderStage();
+      if(needsRefresh){needsRefresh=false;queueMicrotask(refreshStage);}
+    }
     if(action!=='state'&&document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
   }
+  const refreshStage=()=>{if(busy){needsRefresh=true;return;}run('state');};
+  if(persistent){
+    chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'&&Object.hasOwn(changes,'stage_'+w))refreshStage();});
+    chrome.tabs?.onActivated?.addListener(info=>{if(info.windowId===w)refreshStage();});
+    chrome.tabs?.onRemoved?.addListener((_id,info)=>{if(info.windowId===w&&!info.isWindowClosing)refreshStage();});
+    chrome.tabs?.onMoved?.addListener((_id,info)=>{if(info.windowId===w)refreshStage();});
+    chrome.tabs?.onAttached?.addListener((_id,info)=>{if(info.newWindowId===w)refreshStage();});
+    chrome.tabs?.onDetached?.addListener((_id,info)=>{if(info.oldWindowId===w)refreshStage();});
+    chrome.tabs?.onCreated?.addListener(tab=>{if(tab.windowId===w)refreshStage();});
+  }
+  const keyHint=$('stage-shortcut');
+  if(keyHint&&chrome.commands?.getAll)chrome.commands.getAll().then(list=>{
+    const next=list.find(cmd=>cmd.name==='stage-next')?.shortcut;
+    keyHint.textContent=next?'Next shortcut: '+next+' (works without reopening TabOrbit).':'Assign a Next shortcut at chrome://extensions/shortcuts.';
+  }).catch(()=>{});
   for(const name of actions)$('stage-'+name).onclick=()=>{
     if(name==='start')return run('start',result?.queue.slice());
     if(name==='prune')return run('set-queue',result.queue.filter(id=>result.choices.some(t=>t.id===id)));
@@ -216,6 +235,21 @@ async function initStage(){
   await run('state');
 }
 async function init(){
+  if(document.body?.classList?.contains('stage-panel')){
+    await initStage();
+    return;
+  }
+  const openPanel=$('open-stage-panel');
+  if(openPanel&&chrome.sidePanel?.open&&chrome.windows?.getCurrent){
+    chrome.windows.getCurrent().then(w=>{
+      if(!Number.isInteger(w?.id)||w.id<0)return;
+      openPanel.hidden=false;
+      openPanel.onclick=()=>chrome.sidePanel.open({windowId:w.id}).catch(e=>{
+        console.warn('TabOrbit Stage panel:',e?.message||String(e));
+        $('status').textContent='Could not open the side panel. Use Set up Stage or the Next shortcut.';
+      });
+    }).catch(()=>{});
+  }
   saved=await chrome.storage.sync.get(defaults);
   render();
   initStage().catch(()=>$('stage-status').textContent='Stage is unavailable.');
@@ -248,4 +282,4 @@ async function init(){
   const revision=pauseRevision,initial=await chrome.storage.session?.get(timedPauseKey);
   if(revision===pauseRevision){pauseUntil=initial?.[timedPauseKey]??0;renderTimedPause();}
 }
-init().catch(e=>$('status').textContent=String(e));
+init().catch(e=>{const status=$('status')||$('stage-status');if(status)status.textContent=String(e);});

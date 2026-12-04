@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.7.2 RC.** Private release candidate, not a public store release.
+**Current branch: v1.8.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -72,12 +72,12 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 - **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, after-close focus, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.
 - **Settings backup:** Export or restore your preferences with a local JSON file. Backups do not contain tabs, URLs, or browsing history. Review the backup before selecting **Restore settings**.
 - **Browser-managed settings:** Popup and Settings share preferences through the browser’s extension settings storage.
-- **Minimal data and permissions:** The only required permission is `storage`. Stage has an optional browser permission for displaying tab titles. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
+- **Minimal data and permissions:** The extension uses `storage` for settings and `sidePanel` for the persistent Stage controls. The side-panel permission does not give TabOrbit access to websites. Stage has an optional browser permission for displaying tab titles. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
 - **Short-lived focus state:** Adaptive and Strict use browser-session recency. Smart Focus keeps up to 128 scored tabs per window in browser-session storage. It survives a worker restart in the same browser session and clears when the window closes.
 
 ### Stage: present from open tabs
 
-Open **Set up Stage** in the toolbar. Tick your demo tabs in one panel and drag them into order, or use the up/down buttons. Select **Start Stage** to jump to step 1 in Presentation order, not the leftmost browser tab. If step 1 disappears, remove unavailable steps before starting. The live panel shows progress and brings **Back to Demo** forward when you detour. **End Stage** restores the window’s normal automatic placement and after-close focus. Stage does not hide tabs from screen share.
+Choose **Open Stage side panel** in the toolbar. The panel stays available as you switch tabs, so no need to reopen the popup to click Next. **Set up Stage** in the toolbar is still available as a fallback. Tick your demo tabs in one panel and drag them into order, or use the up/down buttons. Select **Start Stage** to jump to step 1 in Presentation order, not the leftmost browser tab. If step 1 disappears, remove unavailable steps before starting. The live panel shows progress and brings **Back to Demo** forward when you detour. **End Stage** restores the window’s normal automatic placement and after-close focus. Stage does not hide tabs from screen share.
 
 The **+ New centred tab** button is at the top of the popup. It creates a tab without adding it to the Stage queue. **Automatically place new tabs** is a separate setting for foreground tabs opened normally.
 
