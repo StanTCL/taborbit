@@ -1,4 +1,10 @@
-# 1.1.0 RC (private candidate)
+# 1.2.0 RC (private candidate)
+
+- Added bounded per-window Undo, including one-step reversal of whole Strict Recency rearrangements. History is temporary and invalidated when it is unsafe to reuse.
+- Added current-tab placement explanations in the popup. Explanations reflect both timed pause and window opt-out where applicable, and are not saved as browsing history.
+- Includes v1.1 window rules and timed pause. Browser-free checks only; not a public release.
+
+## 1.1.0 RC (private candidate)
 
 - Added per-window automatic arrangement and opt-out rules that inherit the default unless changed.
 - Added a 15-minute timed pause, independent of manual pause. Manual moves and Undo still work.
