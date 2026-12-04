@@ -1,4 +1,4 @@
-# TabOrbit v0.9.12 RC
+# TabOrbit v0.9.13 RC
 
 ## Install or upgrade
 
@@ -18,3 +18,7 @@ In Settings → **After closing a tab**, choose **Browser default** (default), *
 Keyboard shortcuts: **Alt+Shift+R** pause/resume, **Alt+Shift+T** create a centred tab, **Alt+Shift+U** undo the last individual move. Pinned tabs are not moved. TabOrbit respects tab-group boundaries and only arranges the focused window. The browser controls tab strip scrolling and visible centring.
 
 The RC ZIP includes a full offline feature guide in `docs/FEATURES.md` and a verified file inventory in `docs/BUILD-CONTENTS.json`. This package was checked without launching a browser.
+
+## Back up or restore settings
+
+Open full Settings, then **Settings backup**. Use **Export settings** to save a local JSON file. To restore, choose that file, wait for validation and select **Restore settings**. Only valid preferences in the file are applied; other preferences stay as they were. Tabs and browsing history are not included.
