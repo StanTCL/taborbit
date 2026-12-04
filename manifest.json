@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TabOrbit \u2013 Recent Tabs",
-  "version": "0.9.1",
+  "version": "0.9.9",
   "description": "Keep recently used tabs near the centre, left or right of your tab strip.",
   "icons": {
     "16": "icons/icon16.png",
@@ -46,5 +46,5 @@
   "permissions": [
     "storage"
   ],
-  "version_name": "0.9.1 Alpha"
+  "version_name": "0.9.9 RC"
 }
