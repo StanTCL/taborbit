@@ -1,6 +1,6 @@
 # TabOrbit 1.0 readiness
 
-This is a private review of v0.9.14 RC, not a stable release.
+The [v0.9.14 baseline readiness checks](https://github.com/StanTCL/taborbit/actions/runs/47337153590) passed. This is a private 1.0.0 release candidate, not a public stable release.
 
 - [ ] Keep the full Node regression suite green, including older settings-backup compatibility and common defaults across Settings, popup and worker.
 - [ ] Verify the manifest remains storage-only, without host access.
