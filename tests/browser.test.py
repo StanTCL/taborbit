@@ -149,4 +149,69 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
     )
     print("Chromium: pinned tabs, group boundary, and unfocused-window order were preserved")
     ctx.close()
+
+# Exercise the Smart Focus option on a real new tab even when Right is the
+# ordinary arrangement. Seed one known opener score for deterministic placement.
+with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
+    ctx = p.chromium.launch_persistent_context(
+        profile,
+        channel="chromium",
+        headless=True,
+        args=[f"--disable-extensions-except={root}", f"--load-extension={root}"],
+    )
+    worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=10000)
+    worker.evaluate("chrome.storage.sync.set({paused:true, deadZone:0, delaySeconds:0, cooldownSeconds:0})")
+    page = ctx.new_page()
+    page.goto(worker.url.replace("background.js", "options.html"))
+    expect(page.locator("#paused")).to_be_checked()
+    page.locator("#mode").select_option("right")
+    page.locator("#newPlacement").select_option("smart")
+    page.wait_for_function("""async () => {
+        const s = await chrome.storage.sync.get(['mode','newPlacement']);
+        return s.mode === 'right' && s.newPlacement === 'smart';
+    }""", timeout=10000)
+
+    fixture = page.evaluate("""async () => {
+        const control = await chrome.tabs.getCurrent();
+        await chrome.tabs.update(control.id, {pinned:true, active:true});
+        const w = control.windowId;
+        const query = async () => (await chrome.tabs.query({windowId:w, pinned:false}))
+            .sort((a,b) => a.index-b.index);
+        for (let size = (await query()).length; size < 9; size++) {
+            await chrome.tabs.create({windowId:w, url:'about:blank', active:false});
+        }
+        const existing = await query();
+        if (existing.length !== 9 || existing.some(t => t.groupId !== -1)) {
+            throw Error('Unexpected Smart Focus browser fixture');
+        }
+        const opener = existing[1];
+        const before = existing.map(t => t.id);
+        await chrome.storage.session.set({
+            ['focus_' + w]: {[opener.id]: {at:Date.now(), count:10, parent:null}}
+        });
+        await chrome.storage.sync.set({paused:false});
+        const newTab = await chrome.tabs.create({
+            windowId:w, url:'about:blank', active:true, openerTabId:opener.id,
+            index:existing[8].index + 1
+        });
+        return {windowId:w, opener:opener.id, created:newTab.id, before};
+    }""")
+    list_unpinned = """async w => (await chrome.tabs.query({windowId:w, pinned:false}))
+        .sort((a,b) => a.index-b.index).map(t => t.id)
+    """
+    page.wait_for_function("""async f => {
+        const tabs = (await chrome.tabs.query({windowId:f.windowId, pinned:false}))
+            .sort((a,b) => a.index-b.index);
+        return tabs[4]?.id === f.created;
+    }""", arg=fixture, timeout=10000)
+    before = fixture["before"]
+    assert page.evaluate(list_unpinned, fixture["windowId"]) == [*before[:4], fixture["created"], *before[4:]]
+    page.evaluate("id => chrome.tabs.update(id, {active:true})", fixture["opener"])
+    page.wait_for_function("""async f => {
+        const tabs = (await chrome.tabs.query({windowId:f.windowId, pinned:false}))
+            .sort((a,b) => a.index-b.index);
+        return tabs[tabs.length-1]?.id === f.opener;
+    }""", arg=fixture, timeout=10000)
+    print("Chromium: the Smart Focus new-tab option uses opener weighting, and ordinary activation still moves right")
+    ctx.close()
 print('Chromium extension load, slider preview/commit, preset, precision, tolerance, persistence and reset passed')
