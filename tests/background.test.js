@@ -50,4 +50,16 @@ for(const [placement,ordinary,insertAt,expected] of [['left','right',3,1],['righ
   assert.deepEqual(tabs.slice(4,6).map(t=>t.id),[203,204],"group stays in place");
 }
 console.log('Explicit Front and Back stay inside the eligible tab section');
+// Only known openers use the independent foreground placement rule.
+for(const [parent,override,insertAt,expected] of [[301,'left',4,1],[undefined,'left',2,5],[301,'inherit',2,5],[301,'native',3,3]]){
+  timers.clear();
+  tabs=Array.from({length:5},(_,i)=>({id:300+i,index:i,windowId:1,active:false,pinned:i===0,groupId:-1}));
+  const t={id:350,index:insertAt,windowId:1,active:true,pinned:false,groupId:-1,openerTabId:parent};
+  tabs.splice(insertAt,0,t);tabs.forEach((tab,i)=>tab.index=i);
+  launchWorker();prefs={mode:'centre',newPlacement:'right',openerPlacement:override,delaySeconds:0,deadZone:0};
+  handlers.created(t);handlers.activate({tabId:t.id,windowId:1});await settle();await fire();
+  assert.equal(tabs[expected].id,t.id,"choose rule based on whether a real opener is known");
+  assert.equal(tabs[0].id,300,"leave pinned prefix alone");
+}
+console.log('Distinct opener placement, fallback and untouched native placement passed');
 console.log('Manual protection, undo and startup suppression passed');console.log('New foreground, background and direct creation passed');console.log('Background mock: adjacent no-op, distant single move, no stable storage writes, stale activation, background window, focus loss and pause passed');})().catch(e=>{console.error(e);process.exitCode=1});

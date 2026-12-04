@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v0.9.13 RC.** Private release candidate, not a public store release.
+**Current branch: v0.9.14 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -30,6 +30,7 @@ This is the full feature list for the private release candidate.
 
 - **Smart foreground placement:** On by default. Applies when a new tab opens in the foreground. Background tabs are not moved on creation; they can still be arranged when you select them later.
 - **Front / Back:** Put a new foreground tab at the first or last eligible position, independent of the regular arrangement.
+- **Tabs with an opener:** Optionally override the standard new-tab position for a new foreground tab whose opener the browser identifies. Otherwise, the standard setting applies. The default inherits the standard setting.
 - **Centre:** Insert the new tab toward the middle of its eligible segment.
 - **Beside opener:** Place the tab next to its opener when both are in the same eligible segment; otherwise fall back to the current arrangement direction.
 - **Follow arrangement:** Use the current centre, left, or right direction for the new tab.

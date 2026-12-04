@@ -1,4 +1,4 @@
-const defaults={mode:'centre',delaySeconds:2,clusterSize:9,skipGrouped:false,paused:false,centreStyle:'stable',deadZone:1,smartNew:true,newPlacement:'centre',instantNew:true,manualProtect:true,cooldownSeconds:3,closeFocus:'browser'};
+const defaults={mode:'centre',delaySeconds:2,clusterSize:9,skipGrouped:false,paused:false,centreStyle:'stable',deadZone:1,smartNew:true,newPlacement:'centre',openerPlacement:'inherit',instantNew:true,manualProtect:true,cooldownSeconds:3,closeFocus:'browser'};
 const $=id=>document.getElementById(id);
 let saved={...defaults}, writes=Promise.resolve();
 const clamp=(v,max,step,fallback)=>{const n=Number(v);return Number.isFinite(n)&&String(v).trim()!==''?Math.round(Math.max(0,Math.min(max,n))/step)*step:fallback;};
@@ -12,6 +12,7 @@ const backupChoices={
  mode:['centre','left','right'],
  centreStyle:['stable','adaptive','strict','smart'],
  newPlacement:['centre','left','right','adjacent','smart','adaptive','native'],
+ openerPlacement:['inherit','centre','left','right','adjacent','smart','adaptive','native'],
  closeFocus:["browser","last","opener"],
  clusterSize:[0,5,7,9,15],
  cooldownSeconds:[0,3,5,10],

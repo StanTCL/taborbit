@@ -1,5 +1,5 @@
 importScripts('order.js');
-const DEFAULTS={delaySeconds:2,skipGrouped:false,paused:false,mode:'centre',clusterSize:9,centreStyle:'stable',deadZone:1,smartNew:true,newPlacement:'centre',instantNew:true,manualProtect:true,cooldownSeconds:3,closeFocus:'browser'};
+const DEFAULTS={delaySeconds:2,skipGrouped:false,paused:false,mode:'centre',clusterSize:9,centreStyle:'stable',deadZone:1,smartNew:true,newPlacement:'centre',openerPlacement:'inherit',instantNew:true,manualProtect:true,cooldownSeconds:3,closeFocus:'browser'};
 let generation=0,timer=null,queue=Promise.resolve();
 const fresh=new Map(),direct=new Set(),directIds=new Map();
 const manual=new Map(),lastMove=new Map(),expected=new Map(),undoByWindow=new Map();
@@ -166,7 +166,9 @@ async function visit(id,w,token,created=null){
   }
   const part=segment(tabs,active), ids=part.map(t=>t.id), start=part[0].index;
   const smartCentre=s.mode==='centre'&&s.centreStyle==='smart';
-  const smartNew=s.smartNew&&s.newPlacement==='smart';
+  const openerOverride=['centre','left','right','adjacent','smart','adaptive','native'].includes(s.openerPlacement);
+  const placement=Number.isInteger(created?.parent)&&openerOverride?s.openerPlacement:s.newPlacement;
+  const smartNew=s.smartNew&&(s.newPlacement==='smart'||s.openerPlacement==='smart');
   let stats={};
   // Keep a working set even when ordinary activation uses a different arrangement.
   if(smartCentre||smartNew){
@@ -177,12 +179,12 @@ async function visit(id,w,token,created=null){
     try{await chrome.storage.session.set({[key]:stats});}catch(e){report(e);}
   }
   if(created||s.mode!=='centre'||s.centreStyle!=='strict'){
-    if(created&&s.newPlacement==='native'){finishNew();return;}
-    const edgeOrCentre=created&&['left','right','centre'].includes(s.newPlacement);
-    const mode=edgeOrCentre?s.newPlacement:s.mode;
-    const useSmart=created?smartNew:smartCentre;
+    if(created&&placement==='native'){finishNew();return;}
+    const edgeOrCentre=created&&['left','right','centre'].includes(placement);
+    const mode=edgeOrCentre?placement:s.mode;
+    const useSmart=created?s.smartNew&&placement==='smart':smartCentre;
     let target;
-    if(created&&s.newPlacement==='adjacent'&&ids.includes(created.parent))target=adjacentTarget(ids,id,created.parent);
+    if(created&&placement==='adjacent'&&ids.includes(created.parent))target=adjacentTarget(ids,id,created.parent);
     else if(useSmart)target=smartTarget(ids,id,stats,Date.now(),s.deadZone,s.clusterSize);
     else if(!created&&mode==='centre'&&s.centreStyle==='adaptive')target=adaptiveTarget(ids,id,recent,s.deadZone,s.clusterSize);
     else target=stableTarget(ids,id,mode,s.deadZone);
