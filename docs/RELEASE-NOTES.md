@@ -1,3 +1,9 @@
+# 1.7.0 RC (private candidate)
+
+- Switch both screens from glass to a monochrome, brutalist UI: bold headings, square controls, ruled panels and inverted navigation.
+- Retain the wider toolbar popup and single-column Settings. Both follow the browser’s light/dark preference without introducing colour.
+- Preserve commands, permissions, saved preferences and all existing tab behaviour. No browser acceptance run or public release.
+
 # 1.6.0 RC (private candidate)
 
 - Widen the left-click popup from 380 CSS px to a 520 CSS px preferred width. Give quick actions larger buttons and a distinct blue glass panel.
