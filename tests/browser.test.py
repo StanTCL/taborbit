@@ -190,12 +190,16 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
             ['focus_' + w]: {[opener.id]: {at:Date.now(), count:10, parent:null}}
         });
         await chrome.storage.sync.set({paused:false});
-        const newTab = await chrome.tabs.create({
-            windowId:w, url:'about:blank', active:true, openerTabId:opener.id,
-            index:existing[8].index + 1
-        });
-        return {windowId:w, opener:opener.id, created:newTab.id, before};
+        return {windowId:w, opener:opener.id, before, appendAt:existing[8].index + 1};
     }""")
+    # Let the unpause path finish while the pinned control is still active.
+    page.wait_for_function("""async () =>
+        (await chrome.action.getTitle({})).includes('right')
+    """, timeout=10000)
+    fixture["created"] = page.evaluate("""async f => (await chrome.tabs.create({
+        windowId:f.windowId, url:'about:blank', active:true, openerTabId:f.opener,
+        index:f.appendAt
+    })).id""", fixture)
     list_unpinned = """async w => (await chrome.tabs.query({windowId:w, pinned:false}))
         .sort((a,b) => a.index-b.index).map(t => t.id)
     """
@@ -205,7 +209,9 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as profile:
         return tabs[4]?.id === f.created;
     }""", arg=fixture, timeout=10000)
     before = fixture["before"]
-    assert page.evaluate(list_unpinned, fixture["windowId"]) == [*before[:4], fixture["created"], *before[4:]]
+    expected = [*before[:4], fixture["created"], *before[4:]]
+    actual = page.evaluate(list_unpinned, fixture["windowId"])
+    assert actual == expected, f"Smart Focus tab order mismatch: expected {expected}, got {actual}"
     page.evaluate("id => chrome.tabs.update(id, {active:true})", fixture["opener"])
     page.wait_for_function("""async f => {
         const tabs = (await chrome.tabs.query({windowId:f.windowId, pinned:false}))
