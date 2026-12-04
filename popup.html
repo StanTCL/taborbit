@@ -1,20 +1,29 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TabOrbit</title><style>:root{color-scheme:light dark}body{font:14px system-ui;width:350px;margin:16px}h1{font-size:20px;margin:0}p{opacity:.75}button,select{font:inherit;padding:7px}button{cursor:pointer}label{display:block;margin:12px 0}input[type=range]{width:100%;accent-color:#2563eb}.row{display:flex;gap:6px;flex-wrap:wrap}#status{min-height:20px}[hidden]{display:none!important}
-.primary{background:#2259c5;color:white;border:1px solid #1745a1;border-radius:6px;font-weight:650}
-.primary:disabled{opacity:.5}
-.stageBlock{border:1px solid GrayText;border-radius:8px;padding:9px 10px;margin:10px 0}
-.stageBlock summary{font-weight:650;cursor:pointer}
-.stageBlock h2{font-size:13px;margin:10px 0 4px}
-.stageList{max-height:135px;overflow:auto;padding-inline-start:22px;margin:5px 0}
-.stageList li{padding-block:2px;overflow-wrap:anywhere}
-.stageList label{margin:0}
-.stageList button{padding:3px 6px;margin:2px}
-.stageList li[draggable=true]{cursor:grab}
-.stageList li.drop-target{outline:2px solid #4078ec;outline-offset:-2px}
-#new{padding:8px 10px}
-</style></head><body><h1>TabOrbit</h1><button id="new" class="primary" type="button">+ New centred tab</button><details id="stage-controls" class="stageBlock"><summary>Set up Stage</summary>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TabOrbit</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="popup">
+  <header class="app-header">
+    <div class="brand"><img src="icons/icon48.png" width="36" height="36" alt=""><div><h1>TabOrbit</h1><p>Quick controls</p></div></div>
+    <button id="options" class="quiet" type="button">Settings</button>
+  </header>
+  <main>
+    <div class="launch-row">
+      <button id="new" class="primary" type="button">+ New centred tab</button>
+      <button id="pause" type="button" aria-pressed="false">Pause TabOrbit</button>
+    </div>
+    <div class="pause-row">
+      <button id="timed-pause" class="quiet" title="Applies across all windows" type="button">Pause for 15 minutes</button>
+      <p id="timed-pause-status" class="notice" role="status"></p>
+    </div>
+    <details id="stage-controls" class="glass stageBlock"><summary>Set up Stage</summary>
 <p id="stage-progress" role="status"></p>
 <div id="stage-setup">
-<p>Pick tabs from this window. Drag to reorder, or use ↑ / ↓.</p>
+<p>Pick tabs from this window. Drag or use the arrow buttons to change the order.</p>
 <button id="stage-titles" type="button" hidden>Show tab titles</button>
 <small id="stage-titles-help" hidden>Optional Chrome permission. TabOrbit only displays titles here; it doesn’t save them or use URLs.</small>
 <h2 id="stage-tabs-label">Open tabs in this window</h2>
@@ -25,4 +34,27 @@
 </div>
 <div id="stage-play" hidden>
 <div class="row"><button id="stage-return" class="primary" type="button" disabled>Back to Demo</button><button id="stage-next" type="button" disabled>Next</button><button id="stage-prev" type="button" disabled>Previous</button><button id="stage-end" type="button" disabled>End Stage</button></div>
-</div><p id="stage-status" role="status"></p></details><div class="row"><button id="pause" type="button">Pause / resume</button><button id="timed-pause" type="button">Pause for 15 minutes</button></div><p id="timed-pause-status" role="status"></p><label>Default arrangement <select id="mode"><option value="stable">Stable centre</option><option value="smart">Smart Focus (alpha)</option><option value="adaptive">Adaptive centre</option><option value="strict">Strict centre</option><option value="left">Recent to Front</option><option value="right">Recent to Back</option></select></label><label>Automatic arrangement in this window <select id="window-rule" aria-describedby="window-rule-help" disabled><option value="inherit">Use default arrangement</option><option value="stable">Stable Centre</option><option value="smart">Smart Focus</option><option value="adaptive">Adaptive Centre</option><option value="strict">Strict Recency</option><option value="left">Move to Front</option><option value="right">Move to Back</option><option value="untouched">Leave this window untouched</option></select></label><small id="window-rule-help">Applies until the window closes or the browser restarts. Global pause still applies; manual moves and Undo remain available.</small><label>Focus duration <output id="duration"></output><input id="delay" type="range" min="0" max="10" step="0.5"></label><label>Centre tolerance <output id="tolerance"></output><input id="zone" type="range" min="0" max="5" step="1"></label><label><input type="checkbox" id="smart" aria-describedby="smart-help"> Automatically place new tabs <small id="smart-help">Uses your new-tab position for foreground tabs. If off, normal arrangement still applies later. Paused during Stage.</small></label><p id="move-label">Move active tab once</p><div class="row" role="group" aria-labelledby="move-label"><button id="move-front" type="button">Front</button><button id="move-centre" type="button">Centre</button><button id="move-back" type="button">Back</button></div><div class="row"><button id="undo">Undo last move</button><button id="options">Settings</button></div><section aria-labelledby="movement-label"><p id="movement-label"><strong>Automatic placement</strong></p><p id="movement-reason" role="status">Checking current tab…</p><button id="refresh-movement-reason" type="button">Check again</button></section><p id="status" role="status"></p><script src="popup.js"></script></body></html>
+</div><p id="stage-status" role="status"></p></details>
+    <section class="glass" aria-labelledby="move-label">
+      <h2 id="move-label">Move current tab</h2>
+      <div class="move-row" role="group" aria-labelledby="move-label">
+        <button id="move-front" type="button">Front</button>
+        <button id="move-centre" type="button">Centre</button>
+        <button id="move-back" type="button">Back</button>
+        <button id="undo" class="quiet" type="button" aria-label="Undo last move">Undo</button>
+      </div>
+    </section>
+    <details id="window-controls" class="glass">
+      <summary>This window</summary>
+      <label>Arrangement for this window <select id="window-rule" aria-describedby="window-rule-help" disabled><option value="inherit">Use default arrangement</option><option value="stable">Stable Centre</option><option value="smart">Smart Focus</option><option value="adaptive">Adaptive Centre</option><option value="strict">Strict Recency</option><option value="left">Move to Front</option><option value="right">Move to Back</option><option value="untouched">Leave this window untouched</option></select></label><small id="window-rule-help">Lasts until this window closes or the browser restarts.</small>
+      <section aria-labelledby="movement-label" class="reason">
+        <h3 id="movement-label">Why did this tab move?</h3>
+        <p id="movement-reason" class="notice" role="status">Checking current tab…</p>
+        <button id="refresh-movement-reason" class="quiet" type="button">Check again</button>
+      </section>
+    </details>
+    <p id="status" class="notice" role="status"></p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

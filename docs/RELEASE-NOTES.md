@@ -1,3 +1,10 @@
+# 1.5.0 RC (private candidate)
+
+- New glass-inspired popup and full-tab Settings with light and dark themes, visible keyboard focus, and high-contrast and reduced-motion support.
+- Left-click for quick actions; use This window for temporary arrangement and placement explanations. Right-click remains Chrome’s extension menu.
+- Settings groups arrangement, new tabs, focus and safety, backup and reset, and live keyboard shortcut assignments.
+- No preference migration, new permissions, or change to the tab movement engine. No public release or browser acceptance testing.
+
 # 1.4.0 RC (private candidate)
 
 - Set up Stage in one panel: tick open tabs, drag the queue into order, or reorder with keyboard-accessible buttons.

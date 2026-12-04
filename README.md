@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.4.0 RC.** Private release candidate, not a public store release.
+**Current branch: v1.5.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -63,14 +63,15 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 
 ### Controls, preferences and privacy
 
-- **Per-window rules:** Choose **Automatic arrangement in this window** in the popup to inherit the default, choose a mode, or disable automatic placement for that window. Rules last until the window closes or the browser restarts. Manual moves and Undo remain available.
+- **Per-window rules:** Choose **This window → Arrangement for this window** in the popup to inherit the default, choose a mode, or disable automatic placement for that window. Rules last until the window closes or the browser restarts. Manual moves and Undo remain available.
 - **Timed pause:** Select **Pause for 15 minutes** to temporarily stop automatic movement and focus changes across windows. The popup shows the expiry and lets you end the pause early. The separate manual pause stays in effect until you turn it off.
 - **Why a tab did or didn’t move:** The popup reports one current-tab reason, such as pinned, paused, opted-out window, or within centre tolerance. It never reads titles or URLs or keeps a history of these explanations.
-- **Toolbar popup:** Pause/resume, switch arrangement mode, change focus duration and tolerance, toggle automatic new-tab placement, open a centred tab, undo a move, or open full Settings.
+- **Toolbar popup:** Left-click for Stage, a centred tab, pause, Front/Centre/Back, or Undo. Expand **This window** for its temporary arrangement and the current-tab explanation. Right-click is Chrome’s extension menu.
+- **Settings:** Opens in a full tab with Arrangement, New tabs, Focus & safety, Backup & reset, and current keyboard shortcuts. Change focus delay, tolerance and other defaults there.
 - **Pause/resume:** Also available in Settings and via `Alt+Shift+R`. The toolbar badge shows **OFF** while paused. Shortcut bindings can be changed at `chrome://extensions/shortcuts`.
 - **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, after-close focus, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.
 - **Settings backup:** Export or restore your preferences with a local JSON file. Backups do not contain tabs, URLs, or browsing history. Review the backup before selecting **Restore settings**.
-- **Browser-managed settings:** Popup and Options share preferences through the browser’s extension settings storage.
+- **Browser-managed settings:** Popup and Settings share preferences through the browser’s extension settings storage.
 - **Minimal data and permissions:** The only required permission is `storage`. Stage has an optional browser permission for displaying tab titles. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
 - **Short-lived focus state:** Adaptive and Strict use browser-session recency. Smart Focus keeps up to 128 scored tabs per window in browser-session storage. It survives a worker restart in the same browser session and clears when the window closes.
 

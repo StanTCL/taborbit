@@ -4,7 +4,7 @@ let saved={...defaults}, writes=Promise.resolve();
 const clamp=(v,max,step,fallback)=>{const n=Number(v);return Number.isFinite(n)&&String(v).trim()!==''?Math.round(Math.max(0,Math.min(max,n))/step)*step:fallback;};
 function previewDelay(v){$('delaySeconds').value=v;$('delayExact').value=v;$('delayValue').textContent=v===0?'Instant':v.toFixed(1)+' s';$('delayHint').textContent=v===0?'Move immediately on selection.':`Move after ${v} seconds of focus.`;for(const b of $('presets').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.delay)===v));}
 function previewZone(v){$('deadZone').value=v;$('zoneValue').textContent=`±${v} tabs`;$('zoneHint').textContent=`No movement within ${v} positions of either middle index. Stable and Adaptive modes move only the active tab.`;}
-function render(s,keys=Object.keys(defaults)){for(const k of keys){if(k==='delaySeconds')previewDelay(clamp(s[k],10,.5,2));else if(k==='deadZone')previewZone(clamp(s[k],5,1,1));else if(typeof defaults[k]==='boolean')$(k).checked=s[k];else $(k).value=s[k];} $('clusterRow').hidden=$('mode').value!=='centre'||$('centreStyle').value==='stable';$('styleRow').hidden=$('mode').value!=='centre';$('zoneRow').hidden=$('mode').value!=='centre'||$('centreStyle').value==='strict';}
+function render(s,keys=Object.keys(defaults)){for(const k of keys){if(k==='delaySeconds')previewDelay(clamp(s[k],10,.5,2));else if(k==='deadZone')previewZone(clamp(s[k],5,1,1));else if(typeof defaults[k]==='boolean')$(k).checked=s[k];else $(k).value=s[k];} $('clusterRow').hidden=$('mode').value!=='centre'||$('centreStyle').value==='stable';$('styleRow').hidden=$('mode').value!=='centre';$('zoneRow').hidden=$('mode').value!=='centre'||$('centreStyle').value==='strict'; for(const id of ['newPlacement','openerPlacement','instantNew'])$(id).disabled=!$('smartNew').checked;}
 function commit(patch){writes=writes.then(async()=>{const changed=Object.fromEntries(Object.entries(patch).filter(([k,v])=>saved[k]!==v));if(!Object.keys(changed).length)return true;try{await chrome.storage.sync.set(changed);Object.assign(saved,changed);$('status').textContent='Saved';return true;}catch(e){$('status').textContent='Could not save: '+e.message;return false;}});return writes;}
 const backupFormat='taborbit-settings';
 const maxBackupSize=16*1024;
@@ -71,7 +71,25 @@ function initBackup(){
   else{pending=patch;apply.disabled=false;status.textContent='Could not restore settings. Try again.';}
  });
 }
-async function init(){saved=await chrome.storage.sync.get(defaults);render(saved);initBackup();
+async function loadShortcuts(){
+ const list=$('shortcut-list');
+ if(!list||!chrome.commands?.getAll)return;
+ try{
+  const names={ 'new-centred-tab':'New centred tab','toggle-pause':'Pause / resume',
+    'undo-move':'Undo','stage-next':'Next Stage step','stage-return':'Back to Demo' };
+  const commands=new Map((await chrome.commands.getAll()).map(c=>[c.name,c.shortcut]));
+  const rows=Object.entries(names).map(([key,name])=>{
+   const li=document.createElement('li');
+   li.textContent=name+': ';
+   if(commands.get(key)){const kbd=document.createElement('kbd');kbd.textContent=commands.get(key);li.append(kbd);}
+   else li.append('Not assigned');
+   return li;
+  });
+  list.replaceChildren(...rows);
+  const caption=$('shortcut-caption');if(caption)caption.textContent='Showing your current Chrome assignments.';
+ }catch{/* Keep the labelled defaults when shortcuts are unavailable. */}
+}
+async function init(){saved=await chrome.storage.sync.get(defaults);render(saved);initBackup();loadShortcuts();
  $('delaySeconds').addEventListener('input',()=>previewDelay(Number($('delaySeconds').value)));
  $('delaySeconds').addEventListener('change',()=>commit({delaySeconds:Number($('delaySeconds').value)}));
  $('delayExact').addEventListener('change',()=>{const v=clamp($('delayExact').value,10,.5,2);previewDelay(v);commit({delaySeconds:v});});
