@@ -1,7 +1,6 @@
 importScripts('order.js');
 const DEFAULTS={delaySeconds:2,skipGrouped:false,paused:false,mode:'centre',clusterSize:9,centreStyle:'stable',deadZone:1,smartNew:true,newPlacement:'centre',instantNew:true,manualProtect:true,cooldownSeconds:3};
 let generation=0,timer=null,queue=Promise.resolve();
-const focusStats=new Map();
 const fresh=new Map(),direct=new Set(),directIds=new Map();
 const manual=new Map(),lastMove=new Map(),expected=new Map(),undoByWindow=new Map();
 let startupUntil=0;
@@ -51,16 +50,27 @@ function segment(tabs,active){
 }
 async function visit(id,w,token,created=null){
   if(!await valid(id,w,token))return;
-  const [s,tabs,stored]=await Promise.all([settings(),chrome.tabs.query({windowId:w}),chrome.storage.session.get('recent_'+w)]);
+  const [s,tabs]=await Promise.all([settings(),chrome.tabs.query({windowId:w})]);
   tabs.sort((a,b)=>a.index-b.index); const active=tabs.find(t=>t.id===id);
   if(!active||active.pinned||(s.skipGrouped&&active.groupId!==-1)||!await valid(id,w,token))return;
   fresh.delete(id);
   if(!created&&Date.now()-(lastMove.get(id)||0)<Math.max(0,Number(s.cooldownSeconds)||0)*1000)return;
-  const key='recent_'+w, live=new Set(tabs.map(t=>t.id)), previous=stored[key]||[];
-  const recent=[id,...previous.filter(x=>x!==id&&live.has(x))];
-  if(s.mode==='centre'&&['adaptive','strict'].includes(s.centreStyle)&&JSON.stringify(previous)!==JSON.stringify(recent))await chrome.storage.session.set({[key]:recent});
+  let recent=[id];
+  if(s.mode==='centre'&&['adaptive','strict'].includes(s.centreStyle)){
+    const key='recent_'+w, live=new Set(tabs.map(t=>t.id));
+    const previous=(await chrome.storage.session.get(key))[key]||[];
+    recent=[id,...previous.filter(x=>x!==id&&live.has(x))];
+    if(JSON.stringify(previous)!==JSON.stringify(recent))await chrome.storage.session.set({[key]:recent});
+  }
   const part=segment(tabs,active), ids=part.map(t=>t.id), start=part[0].index;
-  let stats={}; if(s.mode==='centre'&&s.centreStyle==='smart'){stats=recordFocus(focusStats.get(w),tabs.map(t=>t.id),id,active.openerTabId,Date.now());bounded(focusStats,w,stats);}
+  let stats={};
+  if(s.mode==='centre'&&s.centreStyle==='smart'){
+    const key='focus_'+w;
+    // Session storage survives worker suspension, but not a browser restart.
+    try{stats=(await chrome.storage.session.get(key))[key]||{};}catch(e){report(e);}
+    stats=recordFocus(stats,tabs.map(t=>t.id),id,active.openerTabId,Date.now());
+    try{await chrome.storage.session.set({[key]:stats});}catch(e){report(e);}
+  }
   if(created||s.mode!=='centre'||s.centreStyle!=='strict'){
     if(created&&s.newPlacement==='native')return;
     const mode=created&&s.newPlacement==='centre'?'centre':s.mode;
@@ -126,7 +136,7 @@ chrome.tabs.onActivated.addListener(({tabId,windowId})=>{
 });
 async function current(){cancel();const token=generation;try{const [t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(t&&token===generation&&(await chrome.windows.get(t.windowId)).focused&&token===generation)schedule(t.id,t.windowId);}catch{}}
 chrome.windows.onFocusChanged.addListener(w=>{if(w===chrome.windows.WINDOW_ID_NONE)cancel();else current();});
-chrome.windows.onRemoved.addListener(w=>{undoByWindow.delete(w);focusStats.delete(w);chrome.storage.session.remove('recent_'+w).catch(report);});
+chrome.windows.onRemoved.addListener(w=>{undoByWindow.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w]));});
 chrome.tabs.onMoved?.addListener((id,info)=>{const e=expected.get(id);expected.delete(id);if(e&&e.index===info.toIndex&&e.until>=Date.now())return;bounded(manual,id,Date.now()+30000);undoByWindow.delete(info.windowId);cancel();});
 chrome.tabs.onRemoved.addListener((id,info)=>{fresh.delete(id);directIds.delete(id);manual.delete(id);lastMove.delete(id);expected.delete(id); /* stale IDs are pruned on next visit */});
 async function badge(){const s=await settings();await chrome.action.setBadgeText({text:s.paused?'OFF':''});await chrome.action.setBadgeBackgroundColor({color:'#777777'});await chrome.action.setTitle({title:'TabOrbit: '+(s.paused?'paused (open controls)':s.mode+' (open controls)')});}
