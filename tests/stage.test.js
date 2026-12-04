@@ -1,0 +1,83 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const flush=()=>new Promise(r=>setImmediate(r));
+const settle=async()=>{await flush();await flush();};
+const stub={addListener(){}};
+function fixture(){
+  const session={}, events={}, moves=[], updates=[], timers=new Map();
+  const event=n=>({addListener:f=>events[n]=f});
+  let focused=1,seq=0,ctx;
+  const prefs={mode:'right',delaySeconds:0,deadZone:0,cooldownSeconds:0,manualProtect:false};
+  const windows=new Map([1,2].map(w=>[w,Array.from({length:5},(_,i)=>({id:w*100+i,windowId:w,index:i,active:i===0,pinned:false,groupId:-1}))]));
+  const find=id=>{for(const row of windows.values()){const t=row.find(tab=>tab.id===id);if(t)return t;}throw Error('missing tab');};
+  const select=id=>{const t=find(id);for(const x of windows.get(t.windowId))x.active=x===t;events.activate({tabId:id,windowId:t.windowId});};
+  const chrome={
+    tabs:{get:async id=>({...find(id)}),query:async q=>{
+      const rows=q.lastFocusedWindow?[windows.get(focused)??[]]:q.windowId?[windows.get(q.windowId)??[]]:[...windows.values()];
+      return rows.flat().filter(t=>!q.active||t.active).map(t=>({...t}));
+    },update:async(id,patch)=>{assert.deepEqual(Object.keys(patch),['active']);assert.equal(patch.active,true);updates.push(id);select(id);return {...find(id)};},
+    move:async(id,{index})=>{const t=find(id),row=windows.get(t.windowId),from=t.index;moves.push(id);row.splice(index,0,row.splice(from,1)[0]);row.forEach((x,i)=>x.index=i);events.moved(id,{windowId:t.windowId,fromIndex:from,toIndex:index});},
+    onActivated:event('activate'),onCreated:event('create'),onMoved:event('moved'),onRemoved:event('remove')},
+    windows:{get:async w=>{if(!windows.has(w))throw Error('missing window');return {focused:w===focused};},WINDOW_ID_NONE:-1,onFocusChanged:event('focus'),onRemoved:event('windowRemoved')},
+    storage:{sync:{get:async d=>({...d,...prefs}),set:async()=>{throw Error('Stage must not write sync storage');}},
+      session:{get:async k=>({[k]:session[k]}),set:async x=>Object.assign(session,x),remove:async keys=>[].concat(keys).forEach(k=>delete session[k])},
+      onChanged:event('settings')},
+    action:{onClicked:stub,setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{},setTitle:async()=>{}},
+    runtime:{id:'self',onInstalled:stub,onStartup:stub,onMessage:event('message')},commands:{onCommand:event('command')},
+  };
+  function launch(){timers.clear();ctx=vm.createContext({chrome,console,setTimeout:f=>(timers.set(++seq,f),seq),clearTimeout:id=>timers.delete(id)});
+    ctx.importScripts=path=>vm.runInContext(fs.readFileSync(path,'utf8'),ctx);vm.runInContext(fs.readFileSync('background.js','utf8'),ctx);}
+  launch();
+  return {session,windows,moves,updates,find,
+    active:()=>windows.get(focused).find(t=>t.active).id,
+    activate:async id=>{select(id);await settle();},
+    focus:async w=>{focused=w;events.focus(w);await settle();},
+    fire:async()=>{for(const [id,f] of [...timers])if(timers.delete(id))f();await settle();},
+    restart:async()=>{launch();await settle();},
+    command:async c=>{events.command(c);await settle();},
+    close:async id=>{const tab=find(id),row=windows.get(tab.windowId);row.splice(tab.index,1);row.forEach((t,i)=>t.index=i);
+      if(tab.active)row[0].active=true;events.remove(id,{windowId:tab.windowId,isWindowClosing:false});await settle();},
+    closeWindow:async w=>{windows.delete(w);events.windowRemoved(w);await settle();},
+    message:(action,windowId=focused,sender='self')=>new Promise(resolve=>{if(!events.message({action,windowId},{id:sender},resolve))resolve(undefined);})
+  };
+}
+(async()=>{
+  const f=fixture();
+  assert.equal((await f.message('stage-start')).ok,false);
+  assert.equal(await f.message('stage-add',1,'other'),undefined);
+  await f.message('stage-add');await f.message('stage-add');
+  assert.equal((await f.message('stage-state')).total,1,'duplicate additions do not expand the queue');
+  await f.activate(101);await f.message('stage-add');
+  await f.activate(104);await f.message('stage-add');
+  assert.equal((await f.message('stage-start')).step,1);
+  assert.equal(f.active(),100);
+  assert.equal((await f.message('movement-reason')).reason,'stage');
+  assert.equal((await f.message('stage-clear')).ok,false,'cannot erase an active session accidentally');
+  assert.equal((await f.message('stage-next')).step,2);
+  assert.equal(f.active(),101);
+  await f.activate(103);await f.fire();
+  assert.equal(f.moves.length,0,'automation stays paused during a detour');
+  assert.equal((await f.message('stage-return')).step,2);
+  assert.equal(f.active(),101,'detour did not change the demo cursor');
+  await f.restart();assert.equal((await f.message('stage-state')).step,2);
+  await f.focus(2);assert.equal((await f.message('stage-state')).total,0,'separate window has no Stage queue');
+  assert.equal((await f.message('stage-next',1)).ok,false);
+  await f.activate(201);await f.fire();assert.equal(f.find(201).index,4,'other window still auto-arranges');
+  await f.focus(1);
+  await f.close(101);assert.equal((await f.message('stage-return')).ok,false,'missing demo step is not reopened');
+  await f.command('stage-next');assert.equal(f.active(),104,'keyboard command skips unavailable steps');
+  assert.equal((await f.message('stage-prev')).step,1);
+  assert.equal(f.active(),100);
+  assert.equal((await f.message('stage-end')).active,false);
+  await f.activate(102);await f.fire();assert.equal(f.find(102).index,3,'ordinary placement resumes after Stage ends');
+  assert.deepEqual(Object.keys(f.session.stage_1).sort(),['active','cursor','tabs']);
+  for(const id of f.session.stage_1.tabs)assert.equal(Number.isInteger(id),true);
+  await f.closeWindow(1);assert.equal(f.session.stage_1,undefined);
+  const html=fs.readFileSync('popup.html','utf8');
+  for(const id of ['stage-controls','stage-add','stage-start','stage-next','stage-return','stage-prev','stage-end','stage-clear'])assert.ok(html.includes('id="'+id+'"'));
+  const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
+  assert.deepEqual(manifest.permissions,['storage']);
+  assert.ok(manifest.commands['stage-next'].suggested_key.default);
+  assert.ok(manifest.commands['stage-return']);
+  assert.ok(Object.values(manifest.commands).filter(x=>x.suggested_key?.default).length<=4);
+  console.log('Stage passes queue, detour, physical-window isolation mocks, expired tabs, session privacy and normal placement recovery');
+})().catch(e=>{console.error(e);process.exitCode=1;});
