@@ -17,6 +17,7 @@ async function describeCurrentMovement(){
     const w=tab.windowId;
     const [live,win,s,pauseUntil]=await Promise.all([chrome.tabs.get(tab.id),chrome.windows.get(w),windowSettings(w),timedPauseDeadline()]);
     if(token!==generation||!win.focused||!live.active||live.windowId!==w)return ok('unknown');
+    if(s.stageActive)return ok('stage');
     if(s.paused)return ok('paused');
     if(isTimedPause(pauseUntil))return ok('timed-pause');
     if(s.leaveWindowUntouched)return ok('window-untouched');
@@ -109,6 +110,102 @@ async function undo(){
 }
 const report=e=>console.warn("TabOrbit:",e);
 const settings=()=>chrome.storage.sync.get(DEFAULTS);
+// Stage state contains only selected open-tab IDs and lasts for the browser session.
+const STAGE_LIMIT=32;
+const STAGE_ACTIONS=new Set(['stage-state','stage-add','stage-start','stage-prev','stage-next','stage-return','stage-end','stage-clear']);
+const stageKey=w=>'stage_'+w;
+async function readStage(w){
+  const key=stageKey(w);
+  const s=(await chrome.storage.session.get?.(key))?.[key];
+  const tabs=[...new Set((Array.isArray(s?.tabs)?s.tabs:[]).filter(id=>Number.isInteger(id)&&id>=0))].slice(0,STAGE_LIMIT);
+  const cursor=tabs.includes(s?.cursor)?s.cursor:null;
+  return {tabs,cursor,active:s?.active===true&&cursor!==null};
+}
+function stageSummary(state,live){
+  const index=state.tabs.indexOf(state.cursor);
+  return {active:state.active,total:state.tabs.length,available:state.tabs.filter(id=>live.has(id)).length,
+    step:index+1,currentAvailable:live.has(state.cursor),
+    canPrev:state.active&&state.tabs.slice(0,index).some(id=>live.has(id)),
+    canNext:state.active&&state.tabs.slice(index+1).some(id=>live.has(id))};
+}
+function stageAction(action,expectedWindow){
+  if(!STAGE_ACTIONS.has(action))return Promise.resolve({ok:false,error:'Unknown Stage command.'});
+  return enqueue(async()=>{
+    try{
+      const [origin]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+      const w=origin?.windowId;
+      if(!Number.isInteger(w)||(expectedWindow!==undefined&&expectedWindow!==w)||!(await chrome.windows.get(w)).focused)
+        return {ok:false,error:'Open Stage in the window you want to present.'};
+      const [state,rows]=await Promise.all([readStage(w),chrome.tabs.query({windowId:w})]);
+      const live=new Set(rows.filter(t=>t.windowId===w).map(t=>t.id));
+      const say=(s,message)=>({ok:true,...stageSummary(s,live),message});
+      const fail=error=>({ok:false,...stageSummary(state,live),error});
+      const save=async(next,message)=>{
+        await chrome.storage.session.set({[stageKey(w)]:next});
+        return say(next,message);
+      };
+      if(action==='stage-state')return say(state);
+      if(action==='stage-add'){
+        if(state.active)return fail('End Stage before editing the queue.');
+        const tabs=state.tabs.filter(id=>live.has(id));
+        if(!live.has(origin.id))return fail('The current tab is no longer available.');
+        if(tabs.includes(origin.id))return say({...state,tabs},'This tab is already queued.');
+        if(tabs.length>=STAGE_LIMIT)return fail('Stage supports up to 32 tabs.');
+        return save({tabs:[...tabs,origin.id],cursor:null,active:false},'Added the current tab.');
+      }
+      if(action==='stage-clear'){
+        if(state.active)return fail('End Stage before clearing the queue.');
+        await chrome.storage.session.remove(stageKey(w));
+        return say({tabs:[],cursor:null,active:false},'Queue cleared.');
+      }
+      if(action==='stage-end'){
+        if(!state.active)return say(state,'Stage is already off.');
+        cancel();closePlans.delete(w);closeVisits.delete(w);
+        return save({tabs:state.tabs.filter(id=>live.has(id)),cursor:null,active:false},'Stage ended. Your usual window rules apply again.');
+      }
+      let next;
+      if(action==='stage-start'){
+        if(state.active)return fail('Stage is already on.');
+        const tabs=state.tabs.filter(id=>live.has(id));
+        if(!tabs.length)return fail('Add an open tab before starting.');
+        next={tabs,cursor:tabs[0],active:true};
+      }else{
+        if(!state.active)return fail('Start Stage first.');
+        const i=state.tabs.indexOf(state.cursor);
+        const cursor=action==='stage-return'?state.cursor:
+          (action==='stage-next'?state.tabs.slice(i+1):state.tabs.slice(0,i).reverse()).find(id=>live.has(id));
+        if(!live.has(cursor))return fail(action==='stage-return'?'That demo tab was closed or moved. Use Next or Previous for another step.':'No open demo tab in that direction.');
+        next={...state,cursor};
+      }
+      // Do not override a selection made while this request was being prepared.
+      const token=generation;
+      const [win,active,target]=await Promise.all([chrome.windows.get(w),chrome.tabs.query({windowId:w,active:true}),chrome.tabs.get(next.cursor)]);
+      if(token!==generation||!win.focused||active.length!==1||active[0].id!==origin.id||target.id!==next.cursor||target.windowId!==w)
+        return fail('The active window or tab changed. Try again.');
+      if(action==='stage-start'){
+        cancel();closePlans.delete(w);closeVisits.delete(w);
+        await chrome.storage.session.set({[stageKey(w)]:next});
+        // Recheck after saving: activation could have changed while storage was pending.
+        const [focused,selected]=await Promise.all([chrome.windows.get(w),chrome.tabs.query({windowId:w,active:true})]);
+        if(!focused.focused||selected.length!==1||selected[0].id!==origin.id){
+          await chrome.storage.session.set({[stageKey(w)]:state});
+          return fail('The active window or tab changed. Try again.');
+        }
+      }
+      try{
+        if(next.cursor!==origin.id)await chrome.tabs.update(next.cursor,{active:true});
+      }catch{
+        if(action==='stage-start')await chrome.storage.session.set({[stageKey(w)]:state});
+        return fail('The demo tab is no longer available.');
+      }
+      if(action==='stage-start')return say(next,'Stage started.');
+      return save(next,action==='stage-return'?'Back to your demo.':'Demo step selected.');
+    }catch{
+      return {ok:false,error:'Stage could not read this browser window. Try again.'};
+    }
+  });
+}
+
 const WINDOW_RULES=new Set(['inherit','stable','adaptive','strict','smart','left','right','untouched']);
 const windowRuleKey=w=>'window_rule_'+w;
 async function readWindowRule(w){
@@ -118,7 +215,8 @@ async function readWindowRule(w){
   return WINDOW_RULES.has(rule)?rule:'inherit';
 }
 async function windowSettings(w){
-  const [s,rule]=await Promise.all([settings(),readWindowRule(w).catch(()=> 'untouched')]);
+  const [s,rule,stage]=await Promise.all([settings(),readWindowRule(w).catch(()=> 'untouched'),readStage(w).catch(()=>({active:true}))]);
+  if(stage.active)return {...s,stageActive:true};
   if(rule==='inherit')return s;
   if(rule==='untouched')return {...s,leaveWindowUntouched:true};
   if(rule==='left'||rule==='right')return {...s,mode:rule};
@@ -210,7 +308,7 @@ async function applyCloseFocus(plan){
       chrome.tabs.get(target),windowSettings(w),timedPauseDeadline()
     ]);
     if(!validPlan()||!window.focused||current.length!==1||current[0].id!==successor||
-      chosen?.id!==target||chosen.windowId!==w||s.paused||isTimedPause(pauseUntil)||s.leaveWindowUntouched||s.closeFocus!==mode)return;
+      chosen?.id!==target||chosen.windowId!==w||s.paused||isTimedPause(pauseUntil)||s.leaveWindowUntouched||s.stageActive||s.closeFocus!==mode)return;
     closePlans.delete(w);
     const observed=closeVisits.get(w),previous=observed.recent;
     // A transient browser successor is not a visit when we actually redirect it.
@@ -223,7 +321,7 @@ async function applyCloseFocus(plan){
 function cancel(){generation++;clearTimeout(timer);timer=null;}
 async function schedule(tabId,windowId){
   cancel(); const token=generation;
-  const [s,pauseUntil]=await Promise.all([windowSettings(windowId),timedPauseDeadline()]); if(s.paused||s.leaveWindowUntouched||isTimedPause(pauseUntil)||token!==generation||Date.now()<startupUntil)return;
+  const [s,pauseUntil]=await Promise.all([windowSettings(windowId),timedPauseDeadline()]); if(s.paused||s.leaveWindowUntouched||s.stageActive||isTimedPause(pauseUntil)||token!==generation||Date.now()<startupUntil)return;
   const marker=fresh.get(tabId);
   // Coalesced focus events must not reclassify a placed foreground tab as an ordinary visit.
   if(s.smartNew&&marker?.handled)return;
@@ -239,7 +337,7 @@ async function schedule(tabId,windowId){
 async function valid(id,w,token){
   if(token!==generation)return false;
   try { const [tab,win,s,pauseUntil]=await Promise.all([chrome.tabs.get(id),chrome.windows.get(w),windowSettings(w),timedPauseDeadline()]);
-    return token===generation&&Date.now()>=startupUntil&&!s.paused&&!s.leaveWindowUntouched&&!isTimedPause(pauseUntil)&&(!s.manualProtect||(manual.get(id)||0)<=Date.now())&&tab.active&&!tab.pinned&&tab.windowId===w&&win.focused;
+    return token===generation&&Date.now()>=startupUntil&&!s.paused&&!s.leaveWindowUntouched&&!s.stageActive&&!isTimedPause(pauseUntil)&&(!s.manualProtect||(manual.get(id)||0)<=Date.now())&&tab.active&&!tab.pinned&&tab.windowId===w&&win.focused;
   }catch{return false;}
 }
 // Never cross group boundaries: ungrouped tabs are arranged within their contiguous segment.
@@ -415,20 +513,21 @@ chrome.tabs.onActivated.addListener(({tabId,windowId})=>{
 });
 async function current(){cancel();const token=generation;try{const [t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(t&&token===generation&&(await chrome.windows.get(t.windowId)).focused&&token===generation)schedule(t.id,t.windowId);}catch{}}
 chrome.windows.onFocusChanged.addListener(w=>{closePlans.clear();if(w===chrome.windows.WINDOW_ID_NONE)cancel();else current();});
-chrome.windows.onRemoved.addListener(w=>{closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w,windowRuleKey(w)]));});
+chrome.windows.onRemoved.addListener(w=>{closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w,windowRuleKey(w),stageKey(w)]));});
 chrome.tabs.onMoved?.addListener((id,info)=>{const e=expected.get(id);expected.delete(id);if(e&&e.index===info.toIndex&&e.until>=Date.now())return;bounded(manual,id,Date.now()+30000);undoByWindow.delete(info.windowId);cancel();});
 chrome.tabs.onRemoved.addListener((id,info)=>{noteCloseRemoval(id,info);fresh.delete(id);directIds.delete(id);manual.delete(id);lastMove.delete(id);expected.delete(id); /* stale IDs are pruned on next visit */});
 async function badge(){const s=await settings();await chrome.action.setBadgeText({text:s.paused?'OFF':''});await chrome.action.setBadgeBackgroundColor({color:'#777777'});await chrome.action.setTitle({title:'TabOrbit: '+(s.paused?'paused (open controls)':s.mode+' (open controls)')});}
 async function toggle(){const s=await settings();await chrome.storage.sync.set({paused:!s.paused});}
 chrome.action.onClicked.addListener(()=>toggle().catch(report));
-chrome.commands.onCommand.addListener(c=>{if(c==='toggle-pause')toggle().catch(report);if(c==='new-centred-tab'){cancel();enqueue(createCentred);}if(c==='undo-move')undo().catch(report);});
+chrome.commands.onCommand.addListener(c=>{if(c==='toggle-pause')toggle().catch(report);if(c==='new-centred-tab'){cancel();enqueue(createCentred);}if(c==='undo-move')undo().catch(report);if(c==='stage-next'||c==='stage-return')stageAction(c).catch(report);});
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'&&Object.hasOwn(changes,timedPauseKey)){cancel();closePlans.clear();return;}if(area==='sync'&&changes.closeFocus){closeSettingsEpoch++;setCloseMode(changes.closeFocus.newValue);}if(area==='sync'&&Object.keys(changes).some(k=>k in DEFAULTS)){badge().catch(report);current();}});
 chrome.runtime.onInstalled.addListener(()=>{badge().catch(report);current();});
 chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel();badge().catch(report);});
 chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   if(sender.id!==chrome.runtime.id)return;
   const position=msg?.position;
-  const task=msg?.action==='movement-reason'?describeCurrentMovement:
+  const task=STAGE_ACTIONS.has(msg?.action)?()=>stageAction(msg.action,msg.windowId):
+    msg?.action==='movement-reason'?describeCurrentMovement:
     msg?.action==='undo'?undo:
     msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:
     ['read-window-rule','set-window-rule'].includes(msg?.action)?()=>windowRuleMessage(msg):

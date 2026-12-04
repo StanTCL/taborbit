@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.2.0 RC.** Private release candidate, not a public store release.
+**Current branch: v1.3.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -73,6 +73,12 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 - **Browser-managed settings:** Popup and Options share preferences through the browser’s extension settings storage.
 - **Minimal data and permissions:** The Manifest V3 extension requests only `storage`. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
 - **Short-lived focus state:** Adaptive and Strict use browser-session recency. Smart Focus keeps up to 128 scored tabs per window in browser-session storage. It survives a worker restart in the same browser session and clears when the window closes.
+
+### Stage: present from open tabs
+
+Queue your demo tabs in order with **Stage → Add current tab** in the toolbar. Select **Start Stage**, then use **Next**, **Previous**, or **Back to Demo**. You can detour to another tab without losing the active demo step. Stage pauses automatic placement and after-close focus only in the presenting window. **End Stage** restores normal rules. It does not close tabs or automatically hide any tabs from screen share.
+
+The queue supports up to 32 open tabs per window and lasts until that window closes or the browser restarts. It stores tab IDs only, not URLs, titles, or browsing history. If a queued tab closes or moves windows, navigation skips it. `Alt+Shift+D` is the suggested Next shortcut; configure it and the separate Back to Demo shortcut at `chrome://extensions/shortcuts`.
 
 ### Browser limitations
 

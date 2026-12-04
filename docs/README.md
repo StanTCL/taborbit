@@ -1,4 +1,4 @@
-# TabOrbit v1.2.0 RC
+# TabOrbit v1.3.0 RC
 
 ## Install or upgrade
 
@@ -38,3 +38,10 @@ Use **Automatic arrangement in this window** in the popup to override the defaul
 Use Undo in the popup or **Alt+Shift+U**. It can reverse a whole Strict Recency rearrangement and remembers up to eight recent actions in the current window, for up to 10 minutes while the worker is alive. A changed tab order or group boundary can make an old action unsafe to undo.
 
 Open **Automatic placement** in the popup to see why the current tab did or didn’t move. **Check again** refreshes it, and **No recent decision** means TabOrbit has no reliable reason for this tab.
+
+## Run a demo with Stage
+
+1. In one window, open each tab you want to present. Select them in demo order and click **Stage → Add current tab** on each.
+2. Select **Start Stage**. Use **Previous**, **Next**, or the suggested **Alt+Shift+D** shortcut for Next. Change the shortcut or assign one to **Back to Demo** in the browser’s extension shortcuts page.
+3. If you leave the current demo tab to answer a question, click **Back to Demo** to return to the same step. If that tab was closed or moved, use **Next** or **Previous** for a still-open step.
+4. Select **End Stage** to restore automatic placement in this window. The queue does not survive closing this window or restarting the browser. Stage is not a screen-sharing privacy control.

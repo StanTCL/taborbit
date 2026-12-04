@@ -25,6 +25,7 @@ function preview(){$('duration').textContent=Number($('delay').value).toFixed(1)
 function render(){$('pause').textContent=saved.paused?'Resume TabOrbit':'Pause TabOrbit';$('mode').value=saved.mode==='centre'?saved.centreStyle:saved.mode;$('delay').value=saved.delaySeconds;$('zone').value=saved.deadZone;$('smart').checked=saved.smartNew;preview();renderTimedPause();}
 function commit(patch){queue=queue.then(async()=>{const change=Object.fromEntries(Object.entries(patch).filter(([k,v])=>saved[k]!==v));if(Object.keys(change).length){await chrome.storage.sync.set(change);Object.assign(saved,change);}}).catch(e=>{$('status').textContent=String(e)});}
 const movementReasonText=Object.freeze({
+  stage:'Automatic placement is paused while Stage is on in this window.',
   unknown:'No recent decision for this tab.',
   paused:'TabOrbit is paused.',
   'timed-pause':'A timed pause is active.',
@@ -81,4 +82,32 @@ async function initWindowRule(){
     finally{select.value=savedRule;select.disabled=false;}
   };
 }
-async function init(){saved=await chrome.storage.sync.get(defaults);render();initWindowRule().catch(e=>$('status').textContent=String(e));$('pause').onclick=()=>commit({paused:!saved.paused});$('mode').onchange=()=>{const v=$('mode').value;commit(v==='left'||v==='right'?{mode:v}:{mode:'centre',centreStyle:v});};for(const [id,key] of [['delay','delaySeconds'],['zone','deadZone']]){$(id).oninput=preview;$(id).onchange=()=>commit({[key]:Number($(id).value)});}$('smart').onchange=()=>commit({smartNew:$('smart').checked});$('options').onclick=()=>chrome.runtime.openOptionsPage();for(const [id,position] of [['move-front','left'],['move-centre','centre'],['move-back','right']])$(id).onclick=()=>moveOnce(position);for(const id of ['undo','new'])$(id).onclick=async()=>{try{const r=await chrome.runtime.sendMessage({action:id});$('status').textContent=r?.ok?(id==='undo'?'Action undone. '+r.remaining+' remaining.':'Request processed; movement depends on eligibility.'):r?.error||'Unavailable';if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();}catch(e){$('status').textContent=String(e)}};chrome.storage.onChanged.addListener((c,a)=>{if(a==='session'&&Object.hasOwn(c,timedPauseKey)){pauseRevision++;pauseUntil=c[timedPauseKey].newValue??0;renderTimedPause();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();return;}if(a!=='sync')return;for(const k of Object.keys(c))if(k in defaults)saved[k]=c[k].newValue??defaults[k];render();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();});if(document.querySelector?.('#refresh-movement-reason')){$('refresh-movement-reason').onclick=refreshMovementReason;chrome.tabs?.onActivated?.addListener(refreshMovementReason);chrome.windows?.onFocusChanged?.addListener(refreshMovementReason);refreshMovementReason();}$('timed-pause').onclick=changeTimedPause;const revision=pauseRevision;const initial=await chrome.storage.session?.get(timedPauseKey);if(revision===pauseRevision){pauseUntil=initial?.[timedPauseKey]??0;renderTimedPause();}}init().catch(e=>$('status').textContent=String(e));
+async function initStage(){
+  const panel=$('stage-controls');
+  if(panel?.tagName!=='DETAILS'||!chrome.windows?.getCurrent)return;
+  const w=(await chrome.windows.getCurrent())?.id;
+  const status=$('stage-status'), progress=$('stage-progress');
+  const actions=['add','start','prev','next','return','end','clear'];
+  let busy=false;
+  const paint=result=>{
+    for(const name of actions)$('stage-'+name).disabled=busy||!Number.isInteger(result?.total)||
+      ({add:result?.active,start:result?.active||!result?.available,prev:!result?.canPrev,next:!result?.canNext,
+      return:!result?.active||!result?.currentAvailable,end:!result?.active,clear:result?.active||!result?.total})[name];
+    if(!Number.isInteger(result?.total)){progress.textContent='Stage is unavailable in this window.';return;}
+    progress.textContent=result.active?'Step '+result.step+' of '+result.total+(result.currentAvailable?'':' (tab unavailable)'):
+      result.available+' open tab'+(result.available===1?'':'s')+' queued';
+    if(result.active)panel.open=true;
+    if(result.error||result.message)status.textContent=result.error||result.message;
+  };
+  const request=(action)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w});
+  paint(await request('state'));
+  for(const name of actions)$('stage-'+name).onclick=async()=>{
+    if(busy)return;
+    busy=true;for(const key of actions)$('stage-'+key).disabled=true;
+    let result;
+    try{result=await request(name);}catch{result={error:'Stage is unavailable. Reopen TabOrbit and try again.'};}
+    busy=false;paint(result);
+    if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
+  };
+}
+async function init(){saved=await chrome.storage.sync.get(defaults);render();initStage().catch(()=>$('stage-status').textContent='Stage is unavailable.');initWindowRule().catch(e=>$('status').textContent=String(e));$('pause').onclick=()=>commit({paused:!saved.paused});$('mode').onchange=()=>{const v=$('mode').value;commit(v==='left'||v==='right'?{mode:v}:{mode:'centre',centreStyle:v});};for(const [id,key] of [['delay','delaySeconds'],['zone','deadZone']]){$(id).oninput=preview;$(id).onchange=()=>commit({[key]:Number($(id).value)});}$('smart').onchange=()=>commit({smartNew:$('smart').checked});$('options').onclick=()=>chrome.runtime.openOptionsPage();for(const [id,position] of [['move-front','left'],['move-centre','centre'],['move-back','right']])$(id).onclick=()=>moveOnce(position);for(const id of ['undo','new'])$(id).onclick=async()=>{try{const r=await chrome.runtime.sendMessage({action:id});$('status').textContent=r?.ok?(id==='undo'?'Action undone. '+r.remaining+' remaining.':'Request processed; movement depends on eligibility.'):r?.error||'Unavailable';if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();}catch(e){$('status').textContent=String(e)}};chrome.storage.onChanged.addListener((c,a)=>{if(a==='session'&&Object.hasOwn(c,timedPauseKey)){pauseRevision++;pauseUntil=c[timedPauseKey].newValue??0;renderTimedPause();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();return;}if(a!=='sync')return;for(const k of Object.keys(c))if(k in defaults)saved[k]=c[k].newValue??defaults[k];render();if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();});if(document.querySelector?.('#refresh-movement-reason')){$('refresh-movement-reason').onclick=refreshMovementReason;chrome.tabs?.onActivated?.addListener(refreshMovementReason);chrome.windows?.onFocusChanged?.addListener(refreshMovementReason);refreshMovementReason();}$('timed-pause').onclick=changeTimedPause;const revision=pauseRevision;const initial=await chrome.storage.session?.get(timedPauseKey);if(revision===pauseRevision){pauseUntil=initial?.[timedPauseKey]??0;renderTimedPause();}}init().catch(e=>$('status').textContent=String(e));

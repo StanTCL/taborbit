@@ -1,4 +1,9 @@
-# 1.2.0 RC (private candidate)
+# 1.3.0 RC (private candidate)
+
+- Added an opt-in Stage prototype: queue open tabs in one window, present in order, and return to the current step after a detour.
+- Automatic placement and after-close focus are suspended in the presenting window while Stage is active. Other windows keep their settings. No stored URLs, no saved decks, no new permissions or browser testing. No public release.
+
+## 1.2.0 RC (private candidate)
 
 - Added bounded per-window Undo, including one-step reversal of whole Strict Recency rearrangements. History is temporary and invalidated when it is unsafe to reuse.
 - Added current-tab placement explanations in the popup. Explanations reflect both timed pause and window opt-out where applicable, and are not saved as browsing history.
