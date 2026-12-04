@@ -195,9 +195,14 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
       let next;
       if(action==='stage-start'){
         if(state.active)return fail('Stage is already on.');
+        // The popup submits the exact queue it displayed. Never substitute a different first step.
+        if((fromToolbar||requestedTabs!==undefined)&&(!Array.isArray(requestedTabs)||
+          requestedTabs.length!==state.tabs.length||requestedTabs.some((id,i)=>id!==state.tabs[i])))
+          return fail('The queue changed. Review Presentation order and start again.');
+        if(!state.tabs.length)return fail('Add an open tab before starting.');
+        if(!live.has(state.tabs[0]))return fail('Step 1 is no longer in this window. Remove unavailable steps and review the queue.');
         const tabs=state.tabs.filter(id=>live.has(id));
-        if(!tabs.length)return fail('Add an open tab before starting.');
-        next={tabs,cursor:tabs[0],active:true};
+        next={tabs,cursor:state.tabs[0],active:true};
       }else{
         if(!state.active)return fail('Start Stage first.');
         const i=state.tabs.indexOf(state.cursor);
@@ -215,14 +220,19 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
         cancel();closePlans.delete(w);closeVisits.delete(w);
         await chrome.storage.session.set({[stageKey(w)]:next});
         // Recheck after saving: activation could have changed while storage was pending.
-        const [eligible,selected]=await Promise.all([isBoundWindow(w,bound),chrome.tabs.query({windowId:w,active:true})]);
-        if(!eligible||selected.length!==1||selected[0].id!==origin.id){
+        const [eligible,selected,first]=await Promise.all([isBoundWindow(w,bound),chrome.tabs.query({windowId:w,active:true}),chrome.tabs.get(next.cursor).catch(()=>null)]);
+        if(!eligible||selected.length!==1||selected[0].id!==origin.id||first?.windowId!==w||first.id!==next.cursor){
           await chrome.storage.session.set({[stageKey(w)]:state});
           return fail('The active window or tab changed. Try again.');
         }
       }
       try{
         if(next.cursor!==origin.id)await chrome.tabs.update(next.cursor,{active:true});
+        const selected=await chrome.tabs.query({windowId:w,active:true});
+        if(selected.length!==1||selected[0].id!==next.cursor||selected[0].windowId!==w){
+          if(action==='stage-start')await chrome.storage.session.set({[stageKey(w)]:state});
+          return fail('Chrome did not select the intended demo tab. Try again.');
+        }
       }catch{
         if(action==='stage-start')await chrome.storage.session.set({[stageKey(w)]:state});
         return fail('The demo tab is no longer available.');

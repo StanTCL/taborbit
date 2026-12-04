@@ -1,3 +1,9 @@
+# 1.7.2 RC (private candidate)
+
+- Start uses the exact visible Presentation order and confirms that Chrome selected its first tab. A stale order, missing first step, or unexpected activation is reported instead of silently starting on another tab.
+- Distinguish Chrome tab-strip positions from presentation step numbers. Show the first step and offer to remove missing tabs.
+- No new permissions or browser acceptance run. Private build only.
+
 # 1.7.1 RC (private candidate)
 
 - Keep Stage and per-window controls available when the toolbar popup temporarily changes the browser’s reported focus. The fallback is limited to a verified popup bound to the last active normal browser window; stale popups and hotkeys still cannot act across windows.

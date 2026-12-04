@@ -5,7 +5,7 @@ const stub={addListener(){}};
 function fixture(){
   const session={}, events={}, moves=[], updates=[], timers=new Map();
   const event=n=>({addListener:f=>events[n]=f});
-  let focused=1,lastFocused=1,seq=0,ctx;
+  let focused=1,lastFocused=1,seq=0,ctx,redirectedTab=null;
   const popup='chrome-extension://self/popup.html';
   const prefs={mode:'right',delaySeconds:0,deadZone:0,cooldownSeconds:0,manualProtect:false};
   const windows=new Map([1,2].map(w=>[w,Array.from({length:5},(_,i)=>({id:w*100+i,windowId:w,index:i,active:i===0,pinned:false,groupId:-1}))]));
@@ -19,7 +19,7 @@ function fixture(){
       const row=windows.get(windowId),tab={id:900,windowId,index,pinned:false,groupId:-1,active:true};
       row.splice(index,0,tab);row.forEach((x,i)=>{x.index=i;x.active=x===tab;});
       events.create(tab);events.activate({tabId:tab.id,windowId});return tab;
-    },update:async(id,patch)=>{assert.deepEqual(Object.keys(patch),['active']);assert.equal(patch.active,true);updates.push(id);select(id);return {...find(id)};},
+    },update:async(id,patch)=>{assert.deepEqual(Object.keys(patch),['active']);assert.equal(patch.active,true);updates.push(id);select(redirectedTab??id);return {...find(id)};},
     move:async(id,{index})=>{const t=find(id),row=windows.get(t.windowId),from=t.index;moves.push(id);row.splice(index,0,row.splice(from,1)[0]);row.forEach((x,i)=>x.index=i);events.moved(id,{windowId:t.windowId,fromIndex:from,toIndex:index});},
     onActivated:event('activate'),onCreated:event('create'),onMoved:event('moved'),onRemoved:event('remove')},
     windows:{get:async w=>{if(!windows.has(w))throw Error('missing window');return {id:w,type:'normal',focused:w===focused};},getLastFocused:async()=>({id:lastFocused,type:'normal'}),WINDOW_ID_NONE:-1,onFocusChanged:event('focus'),onRemoved:event('windowRemoved')},
@@ -32,7 +32,7 @@ function fixture(){
   function launch(){timers.clear();ctx=vm.createContext({chrome,console,setTimeout:f=>(timers.set(++seq,f),seq),clearTimeout:id=>timers.delete(id)});
     ctx.importScripts=path=>vm.runInContext(fs.readFileSync(path,'utf8'),ctx);vm.runInContext(fs.readFileSync('background.js','utf8'),ctx);}
   launch();
-  return {session,windows,moves,updates,find,
+  return {session,windows,moves,updates,find,redirect:id=>{redirectedTab=id;},
     active:()=>windows.get(lastFocused).find(t=>t.active).id,
     activate:async id=>{select(id);await settle();},
     focus:async w=>{focused=w;if(w>=0)lastFocused=w;events.focus(w);await settle();},
@@ -117,7 +117,7 @@ function fixture(){
   assert.equal((await unfocused.popup('set-window-rule',1,{rule:'untouched'})).ok,true);
   assert.equal((await unfocused.popup('set-window-rule',2,{rule:'right'})).ok,false,'cannot change another window');
   assert.equal((await unfocused.popup('stage-set-queue',1,{tabs:[101,100]})).ok,true);
-  assert.equal((await unfocused.popup('stage-start',1)).ok,true,'starting Stage during popup focus loss works');
+  assert.equal((await unfocused.popup('stage-start',1,{tabs:[101,100]})).ok,true,'starting Stage during popup focus loss works');
   assert.equal(unfocused.active(),101);
   await unfocused.command('stage-next');assert.equal(unfocused.active(),101,'hotkey no longer has focus and must not change tabs');
   await unfocused.focus(2);
@@ -125,6 +125,25 @@ function fixture(){
   assert.equal((await unfocused.popup('stage-return',1)).ok,false,'stale popup cannot retarget the older window');
   assert.equal((await unfocused.popup('read-window-rule',1)).ok,false);
   assert.equal(unfocused.active(),200);
+  const exact=fixture(),order=[104,102,100];
+  assert.equal((await exact.popup('stage-set-queue',1,{tabs:order})).ok,true);
+  assert.equal((await exact.popup('stage-start',1,{tabs:[100,102,104]})).ok,false,'reject a stale or reversed displayed queue');
+  assert.equal(exact.active(),100,'stale Start does not select a tab');
+  exact.redirect(100);
+  assert.equal((await exact.popup('stage-start',1,{tabs:order})).ok,false,'do not claim success if Chrome leaves the leftmost tab selected');
+  assert.equal((await exact.popup('stage-state',1)).active,false,'failed activation rolls back the session');
+  exact.redirect(null);
+  assert.equal((await exact.popup('stage-start',1,{tabs:order})).ok,true);
+  assert.equal(exact.active(),104,'opens the displayed first step, not the leftmost browser tab');
+
+  const missing=fixture(),missingOrder=[104,100];
+  await missing.popup('stage-set-queue',1,{tabs:missingOrder});
+  await missing.activate(102);
+  await missing.close(104);
+  const startMissing=await missing.popup('stage-start',1,{tabs:missingOrder});
+  assert.equal(startMissing.ok,false,'do not silently skip a missing first step');
+  assert.match(startMissing.error,/Step 1/);
+  assert.equal(missing.active(),102,'failed Start does not jump to the leftmost survivor');
   const html=fs.readFileSync('popup.html','utf8');
   for(const id of ['stage-controls','stage-add','stage-start','stage-next','stage-return','stage-prev','stage-end','stage-clear'])assert.ok(html.includes('id="'+id+'"'));
   const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));

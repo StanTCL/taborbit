@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.7.1 RC.** Private release candidate, not a public store release.
+**Current branch: v1.7.2 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -77,7 +77,7 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 
 ### Stage: present from open tabs
 
-Open **Set up Stage** in the toolbar. Tick your demo tabs in one panel and drag them into order, or use the up/down buttons. Select **Start Stage** to jump to the first step. The live panel shows progress and brings **Back to Demo** forward when you detour. **End Stage** restores the window’s normal automatic placement and after-close focus. Stage does not hide tabs from screen share.
+Open **Set up Stage** in the toolbar. Tick your demo tabs in one panel and drag them into order, or use the up/down buttons. Select **Start Stage** to jump to step 1 in Presentation order, not the leftmost browser tab. If step 1 disappears, remove unavailable steps before starting. The live panel shows progress and brings **Back to Demo** forward when you detour. **End Stage** restores the window’s normal automatic placement and after-close focus. Stage does not hide tabs from screen share.
 
 The **+ New centred tab** button is at the top of the popup. It creates a tab without adding it to the Stage queue. **Automatically place new tabs** is a separate setting for foreground tabs opened normally.
 
