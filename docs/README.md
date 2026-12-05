@@ -1,4 +1,4 @@
-# TabOrbit v1.12.0 RC
+# TabOrbit v1.12.1 RC
 
 ## Install or upgrade
 
@@ -50,8 +50,8 @@ Open **This window → Why did this tab move?** in the popup to see why the curr
 
 To open a separate tab, click **+ New centred tab** at the top of the popup. It won’t join the presentation queue.
 
-### Private pilot: Open lesson
+### Private pilot: Open demo
 
-In the Stage side panel, build a queue, then expand **Saved lessons → Save as lesson**. If needed, allow optional Tabs access to review the URLs; check only what you want to save. Only selected HTTP(S) URLs and the lesson name are stored on this device in this browser profile. No cloud sync, export, notes, or payment. Do not save links with credentials, tokens, or private class data.
+In the Stage side panel, build a queue, then expand **Saved demos → Save as demo**. If needed, allow optional Tabs access to review the URLs; check only what you want to save. Only selected HTTP(S) URLs and the demo name are stored on this device in this browser profile. No cloud sync, export, notes, or payment. Do not save links with credentials, tokens, or private class data.
 
-Select a saved lesson and **Open lesson**. It opens a separate browser window without starting Stage. Select **Review in new lesson window**, then check the opened pages and any redirects or URLs that could not be verified. You can explicitly use the opened tabs for this session or adjust the queue. Press **Start Stage** separately. **Remove saved lesson** removes the stored copy but does not close tabs. Normal Stage queues still use IDs only.
+Select a saved demo and **Open demo**. It opens a separate browser window without starting Stage. Select **Review in new demo window**, then check the opened pages and any redirects or URLs that could not be verified. You can explicitly use the opened tabs for this session or adjust the queue. Press **Start Stage** separately. **Remove saved demo** removes the stored copy but does not close tabs. Normal Stage queues still use IDs only.
