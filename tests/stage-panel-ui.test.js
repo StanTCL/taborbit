@@ -14,6 +14,7 @@ class Node{
     this.children=[];this.scrollTop=0;
   }
   focus(){document.activeElement=this;}
+  scrollIntoView(options){this.scrollIntoViewOptions=options;}
   querySelectorAll(selector){
     const descend=n=>n.children.flatMap(x=>[x,...descend(x)]);
     return descend(this).filter(n=>selector==='button'?n.tagName==='BUTTON':!!n.dataset.stageKey);
@@ -73,6 +74,7 @@ const activate=async id=>{selected=id;events.activate({windowId:10,tabId:id});aw
   assert.equal(tabLabel.textContent,fullTitle,'screen readers retain the complete label');
   by('find').onclick();
   assert.ok(by('tabs').scrollTop>180,'manual find reveals current tab');
+  assert.equal(by('tabs').scrollIntoViewOptions.block,'nearest','Find brings an off-screen tab list into view');
   await by('add').onclick();
   assert.deepEqual(queue,[11]);
   assert.equal(by('queue').children[0].children[0].children[0].title,fullTitle);

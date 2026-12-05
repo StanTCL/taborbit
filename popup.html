@@ -18,15 +18,15 @@
         <h2 id="launch-title">Manage your tabs</h2>
       </div>
       <div class="launch-row">
-      <button id="new" class="primary" type="button">+ New centred tab</button>
-      <button id="pause" type="button" aria-pressed="false">Pause TabOrbit</button>
-    </div>
-    <div class="pause-row">
-      <button id="timed-pause" class="quiet" title="Applies across all windows" type="button">Pause for 15 minutes</button>
-      <p id="timed-pause-status" class="notice" role="status"></p>
-    </div>
+        <button id="new" class="primary" type="button">+ New centred tab</button>
+        <button id="open-stage-panel" class="primary" type="button" disabled>Open Stage side panel</button>
+      </div>
+      <div class="pause-row" role="group" aria-label="Automatic tab arrangement">
+        <button id="pause" type="button" aria-pressed="false">Pause TabOrbit</button>
+        <button id="timed-pause" class="quiet" title="Applies across all windows" type="button">Pause for 15 minutes</button>
+        <p id="timed-pause-status" class="notice" role="status"></p>
+      </div>
     </section>
-    <button id="open-stage-panel" class="primary stage-panel-link" type="button" hidden>Open Stage side panel</button>
     <section class="panel" aria-labelledby="move-label">
       <h2 id="move-label">Move this tab</h2>
       <div class="move-row" role="group" aria-labelledby="move-label">

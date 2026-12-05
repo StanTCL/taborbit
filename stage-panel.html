@@ -8,14 +8,16 @@
 <h2 id="stage-heading">Set up Stage</h2>
 <p id="stage-progress" class="stage-title" role="status"></p>
 <div id="stage-setup">
-<div class="row stage-quick"><button id="stage-add" type="button" disabled>Add this tab</button><button id="stage-find" type="button" disabled>Find current tab</button></div>
+<div class="row stage-quick" role="group" aria-label="Stage setup actions">
+<button id="stage-add" type="button" disabled>Add this tab</button>
+<button id="stage-start" class="primary" type="button" aria-describedby="stage-progress" disabled>Start Stage</button>
+</div>
 <p id="stage-current" class="notice stage-title"></p>
 <h3 id="stage-queue-label">Presentation order</h3>
 <ol id="stage-queue" class="stageList" aria-labelledby="stage-queue-label"></ol>
-<p class="notice">Drag or use the arrows to reorder. Start opens step 1 in this list.</p>
-<div class="row"><button id="stage-start" class="primary" type="button" disabled>Start Stage</button><button id="stage-clear" type="button" disabled>Clear queue</button><button id="stage-prune" type="button" hidden disabled>Remove unavailable steps</button></div>
-<h3 id="stage-tabs-label">Open tabs in this window</h3>
-<p class="notice">Tick any tabs you want to add.</p>
+<p class="notice">Drag or use the arrows to reorder.</p>
+<div class="row"><button id="stage-clear" type="button" disabled>Clear queue</button><button id="stage-prune" type="button" hidden disabled>Remove unavailable steps</button></div>
+<div class="stage-open-heading"><h3 id="stage-tabs-label">Open tabs in this window</h3><button id="stage-find" type="button" aria-controls="stage-tabs" disabled>Find current tab</button></div>
 <ul id="stage-tabs" class="stageList" aria-labelledby="stage-tabs-label"></ul>
 <button id="stage-titles" type="button" hidden>Show tab titles</button>
 <small id="stage-titles-help" hidden>Optional Chrome permission. TabOrbit only displays titles here; it doesn’t save them or use URLs.</small>
