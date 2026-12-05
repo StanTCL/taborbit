@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.11.0 RC.** Private release candidate, not a public store release.
+**Current branch: v1.12.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -97,3 +97,9 @@ TabOrbit can choose an insertion index but cannot control the native tab stripâ€
 ## Distribution
 
 The RC is delivered as a private GitHub Actions ZIP with a SHA-256 checksum and documentation. The RC uses code checks and ZIP validation, not a new Chrome or Edge test. This is the private candidate for the first stable version. Store submission and publication are separate.
+
+### Private pilot: Open lesson
+
+In the Stage side panel, build a queue, then expand **Saved lessons â†’ Save as lesson**. If needed, allow optional Tabs access to review the URLs; check only what you want to save. Only selected HTTP(S) URLs and the lesson name are stored on this device in this browser profile. No cloud sync, export, notes, or payment. Do not save links with credentials, tokens, or private class data.
+
+Select a saved lesson and **Open lesson**. It opens a separate browser window without starting Stage. Select **Review in new lesson window**, then check the opened pages and any redirects or URLs that could not be verified. You can explicitly use the opened tabs for this session or adjust the queue. Press **Start Stage** separately. **Remove saved lesson** removes the stored copy but does not close tabs. Normal Stage queues still use IDs only.

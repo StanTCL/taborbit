@@ -99,7 +99,110 @@ async function initStage(){
   const find=$('stage-find');
   let result,busy=false,needsRefresh=false,titleAccess=false,dragged=null;
   let locateOnOpen=true,currentRow=null;
-  const request=(action,tabs)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w,tabs});
+  let lessonsBusy=false,lessons=[],draftRows=[],openedWindow=null;
+  const lessonRequest=(action,payload={})=>chrome.runtime.sendMessage({action:action==='list'?'lesson-list':'lesson-'+action,windowId:w,...payload});
+  const lessonTools=$('lesson-tools'), lessonForm=$('lesson-form'), lessonSelect=$('lesson-select');
+  const lessonStatus=$('lesson-status'), confirmLesson=$('lesson-accept');
+  const stageTitleKey='stageShowTitles';
+  async function readTitlePreference(){
+    if(!await chrome.permissions?.contains?.(permission))return false;
+    return (await chrome.storage.local?.get?.(stageTitleKey))?.[stageTitleKey]!==false;
+  }
+  function populateLessons(){
+    const selected=lessonSelect.value;
+    lessonSelect.replaceChildren();
+    for(const lesson of lessons){
+      const option=node('option',lesson.name+' ('+lesson.count+' steps)');
+      option.value=lesson.id;lessonSelect.append(option);
+    }
+    if(lessons.some(x=>x.id===selected))lessonSelect.value=selected;
+    lessonSelect.disabled=lessonsBusy||!lessons.length;
+    $('lesson-open').disabled=lessonSelect.disabled;
+    $('lesson-delete').disabled=lessonSelect.disabled;
+    $('lesson-preview').disabled=lessonsBusy||busy||!result?.total||!!result?.active;
+    $('lesson-save').disabled=lessonsBusy||!draftRows.some(row=>row.check.checked);
+    $('lesson-review-window').hidden=!Number.isInteger(openedWindow);
+  }
+  function renderLessonReady(){
+    const review=result?.lesson;
+    $('lesson-ready').hidden=!review||result?.active;
+    if(!review)return;
+    $('lesson-ready-title').textContent='Ready check: '+review.name;
+    $('lesson-ready-text').textContent=review.waiting?'Waiting for lesson tabs to load.'
+      :review.confirmed?'You accepted the opened tabs for this session. Start Stage when ready.'
+      :review.steps.length?'Some opened pages could not be verified. Review them before starting.'
+      :'Opened pages match this lesson. Start Stage when ready.';
+    const issues=$('lesson-issues');issues.replaceChildren();
+    for(const step of review.steps){
+      const reason={loading:'still loading',different:'opened a different page',unverified:'could not verify this URL'}[step.state];
+      const item=node('li','Step '+step.step+' '+reason+'. Expected: '+step.expected+(step.current?' Opened: '+step.current:''));
+      issues.append(item);
+    }
+    confirmLesson.hidden=!review.blocked||review.waiting;
+    confirmLesson.disabled=lessonsBusy||busy||review.waiting;
+  }
+  async function useLesson(action,payload){
+    if(lessonsBusy||busy)return;
+    lessonsBusy=true;populateLessons();renderLessonReady();
+    try{
+      const response=await lessonRequest(action,payload);
+      if(!response?.ok){lessonStatus.textContent=response?.error||'That lesson action did not complete.';return;}
+      if(response.lessons)lessons=response.lessons;
+      if(action==='preview'){
+        const list=$('lesson-urls');list.replaceChildren();draftRows=[];
+        for(const row of response.rows){
+          const item=node('li',''), label=node('label',''), check=node('input','');
+          check.type='checkbox';check.checked=!!row.url;check.disabled=!row.url;
+          const title=node('span','Step '+row.step+': '+(row.url||'Cannot save this page'));
+          title.title=title.textContent;
+          label.append(check,title);item.append(label);list.append(item);
+          check.onchange=populateLessons;
+          draftRows.push({...row,check});
+        }
+        lessonForm.hidden=false;$('lesson-name').focus();
+      }
+      if(action==='save'){lessonForm.hidden=true;draftRows=[];$('lesson-name').value='';$('lesson-preview').focus();}
+      if(action==='open')openedWindow=response.windowId;
+      if(action==='accept')await run('state');
+      lessonStatus.textContent=response.message||(action==='list'&&!lessons.length?'No lessons saved yet.':'');
+    }catch{lessonStatus.textContent='The lesson action could not complete.';}
+    finally{lessonsBusy=false;populateLessons();renderLessonReady();}
+  }
+  lessonTools.ontoggle=()=>{if(lessonTools.open)useLesson('list');};
+  $('lesson-preview').onclick=async()=>{
+    if(busy||lessonsBusy||!result?.total||result.active)return;
+    if(!chrome.permissions?.request){lessonStatus.textContent='This browser does not support optional Tabs access.';return;}
+    try{
+      // Request in the click handler, after explaining what will be reviewed and stored.
+      // Keep the permission prompt directly in this user gesture.
+      const allowed=await chrome.permissions.request(permission);
+      if(allowed){
+        if(!titleAccess)await chrome.storage.local?.set?.({[stageTitleKey]:false});
+        await useLesson('preview');
+      }else lessonStatus.textContent='Nothing saved. Tabs access is needed to preview the URLs.';
+    }catch{lessonStatus.textContent='Could not request Tabs access. Nothing was saved.';}
+  };
+  lessonForm.onsubmit=e=>{
+    e.preventDefault();
+    return useLesson('save',{name:$('lesson-name').value,selected:draftRows.filter(row=>row.check.checked).map(({id,url})=>({id,url}))});
+  };
+  $('lesson-cancel').onclick=()=>{lessonForm.hidden=true;draftRows=[];$('lesson-preview').focus();populateLessons();};
+  $('lesson-open').onclick=()=>useLesson('open',{id:lessonSelect.value});
+  $('lesson-delete').onclick=()=>{
+    if(window.confirm('Remove this saved lesson from this browser profile? Open tabs will not close.'))
+      return useLesson('delete',{id:lessonSelect.value});
+  };
+  $('lesson-review-window').onclick=()=>{
+    if(!Number.isInteger(openedWindow))return;
+    const id=openedWindow;
+    if(!chrome.sidePanel?.open){lessonStatus.textContent='Open Stage from the toolbar in the new lesson window.';return;}
+    const shown=chrome.sidePanel.open({windowId:id});
+    Promise.all([shown,chrome.windows.update(id,{focused:true})]).catch(()=>{
+      lessonStatus.textContent='Switch to the new lesson window and open Stage from its toolbar.';
+    });
+  };
+  confirmLesson.onclick=()=>useLesson('accept');
+  const request=(action,tabs)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w,tabs,showTitles:titleAccess});
   const node=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
   const labelFor=t=>t.title||('Tab-strip position '+(t.index+1));
   const key=(type,id)=>type+'-'+id;
@@ -127,13 +230,15 @@ async function initStage(){
     const active=valid&&result.active;
     $('stage-setup').hidden=active;
     $('stage-play').hidden=!active;
+    populateLessons();
+    renderLessonReady();
     const heading=$('stage-heading');
     heading.textContent=active?'Stage is live':'Set up Stage';
     find.disabled=true;
     const current=result?.choices?.find(t=>t.id===result.currentTabId);
     const queuedAt=current?result.queue.indexOf(current.id):-1;
     for(const name of actions)$('stage-'+name).disabled=!valid||busy||
-      ({add:active||result?.available>=32||result?.available!==result?.total||!current||queuedAt>=0,start:active||!result?.total||result?.available!==result?.total,prev:!result?.canPrev,next:!result?.canNext,
+      ({add:active||result?.available>=32||result?.available!==result?.total||!current||queuedAt>=0,start:active||!result?.total||result?.available!==result?.total||!!result?.lesson?.blocked,prev:!result?.canPrev,next:!result?.canNext,
       return:!active||!result?.currentAvailable,end:!active,clear:active||!result?.total,prune:active||result?.available===result?.total})[name];
     if(!valid){
       oneLine(progress,result?.error||'Stage is unavailable in this window.');
@@ -300,7 +405,11 @@ async function initStage(){
   }
   const refreshStage=()=>{if(busy){needsRefresh=true;return;}run('state');};
   {
-    chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'&&Object.hasOwn(changes,'stage_'+w))refreshStage();});
+    chrome.storage.onChanged.addListener((changes,area)=>{
+      if(area==='session'&&(Object.hasOwn(changes,'stage_'+w)||Object.hasOwn(changes,'lesson_review_'+w)))refreshStage();
+    });
+    chrome.windows.onFocusChanged?.addListener(id=>{if(id===w&&result?.lesson)refreshStage();});
+    chrome.tabs?.onUpdated?.addListener((_id,change,tab)=>{if(result?.lesson&&tab.windowId===w&&change.status)refreshStage();});
     chrome.tabs?.onActivated?.addListener(info=>{if(info.windowId===w)refreshStage();});
     chrome.tabs?.onRemoved?.addListener((_id,info)=>{if(info.windowId===w&&!info.isWindowClosing)refreshStage();});
     chrome.tabs?.onMoved?.addListener((_id,info)=>{if(info.windowId===w)refreshStage();});
@@ -326,13 +435,17 @@ async function initStage(){
   titles.onclick=async()=>{
     if(busy)return;
     try{
-      if(titleAccess)await chrome.permissions.remove(permission);
-      else await chrome.permissions.request(permission);
-      titleAccess=await chrome.permissions.contains(permission);
+      if(titleAccess){
+        await chrome.storage.local?.set?.({[stageTitleKey]:false});
+        await chrome.permissions.remove(permission);
+      }else if(await chrome.permissions.request(permission)){
+        await chrome.storage.local?.set?.({[stageTitleKey]:true});
+      }
+      titleAccess=await readTitlePreference();
       await run('state');
     }catch{status.textContent='Could not change tab title access. Numbered tabs still work.';}
   };
-  if(chrome.permissions?.contains)titleAccess=await chrome.permissions.contains(permission).catch(()=>false);
+  titleAccess=await readTitlePreference().catch(()=>false);
   await run('state');
 }
 async function init(){

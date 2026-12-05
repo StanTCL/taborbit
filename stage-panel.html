@@ -8,6 +8,26 @@
 <h2 id="stage-heading">Set up Stage</h2>
 <p id="stage-progress" class="stage-title" role="status"></p>
 <div id="stage-setup">
+<details id="lesson-tools">
+<summary>Saved lessons</summary>
+<p class="notice">Lessons stay in this browser profile. They do not sync. Save as lesson requests Tabs access if needed so you can choose which URLs to save.</p>
+<label>Saved lesson <select id="lesson-select" disabled></select></label>
+<div class="row"><button id="lesson-open" type="button" disabled>Open lesson</button><button id="lesson-delete" type="button" disabled>Remove saved lesson</button><button id="lesson-preview" type="button" disabled>Save as lesson</button></div>
+<button id="lesson-review-window" type="button" hidden>Review in new lesson window</button>
+<form id="lesson-form" hidden>
+<p class="notice">Only the checked URLs below will be saved. Leave out sensitive pages and links with access codes or tokens.</p>
+<label>Lesson name <input id="lesson-name" type="text" maxlength="80" required></label>
+<ul id="lesson-urls" class="stageList"></ul>
+<div class="row"><button id="lesson-save" type="submit">Save selected URLs</button><button id="lesson-cancel" type="button">Cancel</button></div>
+</form>
+<p id="lesson-status" class="notice" role="status"></p>
+</details>
+<section id="lesson-ready" aria-labelledby="lesson-ready-title" hidden>
+<h3 id="lesson-ready-title">Lesson ready check</h3>
+<p id="lesson-ready-text" class="notice"></p>
+<ul id="lesson-issues" class="stageList" aria-label="Opened pages to review"></ul>
+<button id="lesson-accept" type="button" hidden>Use these tabs for this session</button>
+</section>
 <div class="row stage-quick" role="group" aria-label="Stage setup actions">
 <button id="stage-add" type="button" disabled>Add this tab</button>
 <button id="stage-start" class="primary" type="button" aria-describedby="stage-progress" disabled>Start Stage</button>
