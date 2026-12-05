@@ -133,3 +133,10 @@ details[open]>summary { margin-bottom:8px; }
 .stage-panel .stageList { max-height:190px; }
 .stage-panel #stage-play .row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
 .stage-panel #stage-play button { min-height:44px; }
+
+.stage-panel .stageBlock h3 { margin:14px 0 3px; font-size:.94rem; }
+.stage-panel .stage-quick > button { flex:1 1 128px; min-height:44px; }
+.stage-panel .stage-current-row { border-inline-start:3px solid var(--ink); padding-inline-start:6px; }
+.stage-panel .stage-current-badge { display:inline-block; margin-inline-start:.4em; border:1px solid var(--ink); padding:0 4px; font-size:.77rem; font-weight:700; }
+.stage-panel #stage-return { grid-column:1 / -1; }
+.stage-panel #stage-end { grid-column:1 / -1; }

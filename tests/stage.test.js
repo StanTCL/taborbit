@@ -92,13 +92,16 @@ function fixture(){
     assert.equal((await edit(bad)).ok,false);
   assert.equal((await edit([104,103])).ok,true,'reorder and remove in one update');
   assert.deepEqual(JSON.parse(JSON.stringify(editor.session.stage_1)),{tabs:[104,103],cursor:null,active:false});
-  await editor.message('stage-start');
+  const entered=await editor.message('stage-start');
+  assert.equal(entered.currentTabId,104,'Start response identifies the newly selected demo tab');
+  assert.equal(entered.detour,false,'Start is not a detour');
   assert.equal(editor.active(),104,'first selected presentation step is used');
   assert.equal((await edit([103])).ok,false,'active presentation cannot be edited');
   await editor.message('new');
   assert.equal(editor.active(),900);
   const detour=await editor.message('stage-state');
   assert.equal(detour.detour,true);
+  assert.equal(detour.currentTabId,900,'detour exposes the active tab without changing the Stage step');
   assert.equal(detour.step,1);
   assert.deepEqual(Array.from(detour.queue),[104,103],'explicit new tab is not queued');
   await editor.message('stage-return');
@@ -140,6 +143,9 @@ function fixture(){
   await missing.popup('stage-set-queue',1,{tabs:missingOrder});
   await missing.activate(102);
   await missing.close(104);
+  const staleAdd=await missing.popup('stage-add',1);
+  assert.equal(staleAdd.ok,false,'adding cannot silently delete missing queue entries');
+  assert.deepEqual(Array.from(staleAdd.queue),missingOrder);
   const startMissing=await missing.popup('stage-start',1,{tabs:missingOrder});
   assert.equal(startMissing.ok,false,'do not silently skip a missing first step');
   assert.match(startMissing.error,/Step 1/);
