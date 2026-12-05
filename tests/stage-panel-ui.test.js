@@ -8,9 +8,16 @@ class Node{
   constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.scrollTop=0;this.clientHeight=100;this.hidden=false;this.disabled=false;this.id='';this.classes=new Set();
     this.classList={add:x=>this.classes.add(x),remove:x=>this.classes.delete(x),contains:x=>this.classes.has(x),toggle:(x,on)=>on?this.classes.add(x):this.classes.delete(x)};}
   append(...children){for(const n of children){n.parent=this;this.children.push(n);}}
-  replaceChildren(){this.children=[];this.scrollTop=0;}
+  replaceChildren(){
+    if(this.children.some(n=>n===document.activeElement||n.querySelectorAll('[data-stage-key]').includes(document.activeElement)))
+      document.activeElement=document.body;
+    this.children=[];this.scrollTop=0;
+  }
   focus(){document.activeElement=this;}
-  querySelectorAll(){return [];}
+  querySelectorAll(selector){
+    const descend=n=>n.children.flatMap(x=>[x,...descend(x)]);
+    return descend(this).filter(n=>selector==='button'?n.tagName==='BUTTON':!!n.dataset.stageKey);
+  }
   setAttribute(){}
   getBoundingClientRect(){
     if(this.id==='stage-tabs')return {top:230,height:100};
@@ -32,6 +39,12 @@ const chrome={windows:{getCurrent:async()=>({id:10})},storage:{onChanged:on('sto
    requests.push(m);assert.equal(m.windowId,10);
    const rows=choices.filter(t=>t.id!==missing);
    if(m.action==='stage-add'&&!queue.includes(selected))queue.push(selected);
+   if(m.action==='stage-repair'){
+     const [id,replacement]=m.tabs;
+     assert.equal(id,missing);
+     const step=queue.indexOf(id);
+     if(replacement===undefined)queue.splice(step,1);else queue[step]=replacement;
+   }
    if(m.action==='stage-start'){assert.deepEqual(Array.from(m.tabs),queue);cursor=0;active=true;selected=queue[0];}
    if(m.action==='stage-next'){cursor=queue.findIndex((id,i)=>i>cursor&&id!==missing);selected=queue[cursor];}
    if(m.action==='stage-return')selected=queue[cursor];
@@ -64,20 +77,31 @@ const activate=async id=>{selected=id;events.activate({windowId:10,tabId:id});aw
   missing=11;await activate(4);
   assert.equal(by('start').disabled,true);
   assert.match(by('progress').textContent,/Step 1 is unavailable/);
-  missing=6;await activate(4);
+  const replace=by('queue').children[0].children.find(n=>n.dataset.stageKey==='replace-11');
+  replace.focus();
+  await replace.onclick();
+  assert.deepEqual(queue,[4,6,13]);
   assert.equal(by('start').disabled,false);
+  assert.equal(document.activeElement,by('start'),'repair returns focus to a usable control');
+  await activate(12);
+  by('start').focus();
   await by('start').onclick();
-  assert.equal(selected,11,'starts at the first queued tab, not current tab or position one');
+  assert.equal(selected,4,'starts at the first queued tab, not current tab or position one');
+  assert.equal(document.activeElement,by('next'));
+  missing=6;await activate(4);
+  assert.match(by('next').textContent,/Skip to step 3/);
   assert.equal(by('setup').hidden,true);
   assert.equal(by('play').hidden,false);
   assert.equal(by('return').hidden,true);
   assert.match(by('progress').textContent,/Step 1 of 3/);
   assert.match(by('next-preview').textContent,/Tab-strip position 13/);
-  await activate(4);
+  await activate(5);
   assert.equal(by('return').hidden,false);
-  assert.match(by('detour').textContent,/Tab-strip position 4/);
+  assert.match(by('detour').textContent,/Tab-strip position 5/);
   assert.match(by('progress').textContent,/Step 1 of 3/);
-  await by('return').onclick();assert.equal(selected,11);assert.equal(by('return').hidden,true);
+  by('return').focus();
+  await by('return').onclick();assert.equal(selected,4);assert.equal(by('return').hidden,true);
+  assert.equal(document.activeElement,by('next'));
   await by('next').onclick();
   assert.equal(selected,13);
   assert.match(by('next-preview').textContent,/No more open steps/);

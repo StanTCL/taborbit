@@ -1,3 +1,10 @@
+# 1.10.0 RC (private candidate)
+
+- The toolbar has one Stage entry point, Open Stage side panel. Set up and run Stage in the side panel only.
+- Replace a missing setup step with the current unqueued tab, remove a step, or remove all unavailable steps before starting. During a presentation, the Next or Previous button names the destination when it skips unavailable tabs.
+- Keyboard focus stays on available controls when reaching the end of a queue, returning from a detour, or ending Stage.
+- No new permissions or public release.
+
 # 1.9.0 RC (private candidate)
 
 - Stage highlights and reveals the current tab when you open the side panel. Use Find current tab to locate it again without changing the active tab or interrupting list editing.

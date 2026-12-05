@@ -112,7 +112,7 @@ const report=e=>console.warn("TabOrbit:",e);
 const settings=()=>chrome.storage.sync.get(DEFAULTS);
 // Stage state contains only selected open-tab IDs and lasts for the browser session.
 const STAGE_LIMIT=32;
-const STAGE_ACTIONS=new Set(['stage-state','stage-set-queue','stage-add','stage-start','stage-prev','stage-next','stage-return','stage-end','stage-clear']);
+const STAGE_ACTIONS=new Set(['stage-state','stage-set-queue','stage-repair','stage-add','stage-start','stage-prev','stage-next','stage-return','stage-end','stage-clear']);
 const stageKey=w=>'stage_'+w;
 async function readStage(w){
   const key=stageKey(w);
@@ -175,6 +175,22 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
           return fail('A tab closed, moved, or the queue reached its 32-tab limit. Review your picks.');
         return save({tabs:requestedTabs.slice(),cursor:null,active:false},'Queue updated.');
       }
+      if(action==='stage-repair'){
+        if(state.active)return fail('End Stage before editing the queue.');
+        if(!Array.isArray(requestedTabs)||![1,2].includes(requestedTabs.length))return fail('Invalid Stage repair.');
+        const [missing,replacement]=requestedTabs;
+        const index=state.tabs.indexOf(missing);
+        if(index<0||live.has(missing))return fail('That unavailable step changed. Review the queue.');
+        const tabs=state.tabs.slice();
+        if(requestedTabs.length===2){
+          if(replacement!==activeId||!live.has(replacement)||tabs.includes(replacement))
+            return fail('The current tab changed or is already queued.');
+          tabs[index]=replacement;
+          return save({tabs,cursor:null,active:false},'Replaced step '+(index+1)+'.');
+        }
+        tabs.splice(index,1);
+        return save({tabs,cursor:null,active:false},'Removed unavailable step '+(index+1)+'.');
+      }
       if(action==='stage-add'){
         if(state.active)return fail('End Stage before editing the queue.');
         const tabs=state.tabs.filter(id=>live.has(id));
@@ -203,8 +219,8 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
           return fail('The queue changed. Review Presentation order and start again.');
         if(!state.tabs.length)return fail('Add an open tab before starting.');
         if(!live.has(state.tabs[0]))return fail('Step 1 is no longer in this window. Remove unavailable steps and review the queue.');
-        const tabs=state.tabs.filter(id=>live.has(id));
-        next={tabs,cursor:state.tabs[0],active:true};
+        if(state.tabs.some(id=>!live.has(id)))return fail('A queued tab is unavailable. Replace or remove it before starting.');
+        next={tabs:state.tabs.slice(),cursor:state.tabs[0],active:true};
       }else{
         if(!state.active)return fail('Start Stage first.');
         const i=state.tabs.indexOf(state.cursor);

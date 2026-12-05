@@ -10,7 +10,7 @@ for(const [page,html] of [['popup',popup],['settings',settings]]){
  for(const [,refs] of html.matchAll(/aria-(?:describedby|labelledby)="([^"]+)"/g))
   for(const ref of refs.split(/\s+/))assert.ok(all.includes(ref),page+' missing ARIA target '+ref);
 }
-for(const id of ['new','pause','timed-pause','stage-controls','move-front','move-centre','move-back','undo','window-rule','movement-reason','options'])
+for(const id of ['new','pause','timed-pause','open-stage-panel','move-front','move-centre','move-back','undo','window-rule','movement-reason','options'])
  assert.ok(ids(popup).includes(id),'toolbar missing '+id);
 const opts=read('options.js');
 const start=opts.split('\n')[0];
@@ -38,7 +38,11 @@ const manifest=JSON.parse(read('manifest.json'));
 assert.equal(manifest.options_ui.open_in_tab,true);
 assert.equal(manifest.side_panel.default_path,'stage-panel.html');
 const panel=read(manifest.side_panel.default_path);
-for(const id of ids(popup).filter(id=>id.startsWith('stage-')))assert.ok(ids(panel).includes(id),'Missing persistent control '+id);
+assert.ok(!ids(popup).some(id=>id.startsWith('stage-')),'Toolbar must not contain a second Stage editor');
+for(const id of ['stage-controls','stage-find','stage-queue','stage-start','stage-next','stage-end'])
+ assert.ok(ids(panel).includes(id),'Side panel missing '+id);
+assert.doesNotMatch(popup,/Set up Stage/);
+assert.equal(new Set(ids(panel)).size,ids(panel).length);
 assert.match(popup,/id="open-stage-panel"/);
 assert.match(read('.github/workflows/private-test-package.yml'),/"stage-panel\.html"/);
 assert.deepEqual(manifest.permissions,['storage','sidePanel']);
