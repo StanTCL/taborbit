@@ -49,3 +49,7 @@ assert.deepEqual(manifest.permissions,['storage','sidePanel']);
 assert.deepEqual(manifest.optional_permissions,['tabs']);
 assert.match(read('.github/workflows/private-test-package.yml'),/"ui\.css"/);
 console.log('UI surfaces: all actions and settings reachable; black-and-white layout and access fallbacks packaged.');
+
+assert.match(css,/\.stage-panel \.stage-title\s*\{[^}]*overflow:hidden;[^}]*text-overflow:ellipsis;[^}]*white-space:nowrap;/);
+assert.match(panel,/class="row stage-navigation"[\s\S]*id="stage-end"[\s\S]*class="stage-detour-actions"[\s\S]*id="stage-return"/,
+ 'Detour-only UI must come after the stable navigation rows');

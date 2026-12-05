@@ -6,10 +6,10 @@
 <main>
 <section id="stage-controls" class="panel stageBlock" aria-labelledby="stage-heading">
 <h2 id="stage-heading">Set up Stage</h2>
-<p id="stage-progress" role="status"></p>
+<p id="stage-progress" class="stage-title" role="status"></p>
 <div id="stage-setup">
 <div class="row stage-quick"><button id="stage-add" type="button" disabled>Add this tab</button><button id="stage-find" type="button" disabled>Find current tab</button></div>
-<p id="stage-current" class="notice"></p>
+<p id="stage-current" class="notice stage-title"></p>
 <h3 id="stage-queue-label">Presentation order</h3>
 <ol id="stage-queue" class="stageList" aria-labelledby="stage-queue-label"></ol>
 <p class="notice">Drag or use the arrows to reorder. Start opens step 1 in this list.</p>
@@ -21,13 +21,15 @@
 <small id="stage-titles-help" hidden>Optional Chrome permission. TabOrbit only displays titles here; it doesn’t save them or use URLs.</small>
 </div>
 <div id="stage-play" hidden>
-<p id="stage-detour" class="notice" hidden></p>
-<p id="stage-next-preview" class="notice"></p>
-<div class="row">
-<button id="stage-return" class="primary" type="button" hidden disabled>Back to Demo</button>
+<p id="stage-next-preview" class="notice stage-title"></p>
+<div class="row stage-navigation">
 <button id="stage-prev" type="button" disabled>Previous</button>
 <button id="stage-next" type="button" disabled>Next</button>
 <button id="stage-end" type="button" disabled>End Stage</button>
+</div>
+<div class="stage-detour-actions">
+<button id="stage-return" class="primary" type="button" hidden disabled>Back to Demo</button>
+<p id="stage-detour" class="notice stage-title" hidden></p>
 </div>
 </div>
 <p id="stage-shortcut" class="notice"></p><p id="stage-status" role="status"></p>

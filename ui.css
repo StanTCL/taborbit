@@ -138,5 +138,16 @@ details[open]>summary { margin-bottom:8px; }
 .stage-panel .stage-quick > button { flex:1 1 128px; min-height:44px; }
 .stage-panel .stage-current-row { border-inline-start:3px solid var(--ink); padding-inline-start:6px; }
 .stage-panel .stage-current-badge { display:inline-block; margin-inline-start:.4em; border:1px solid var(--ink); padding:0 4px; font-size:.77rem; font-weight:700; }
-.stage-panel #stage-return { grid-column:1 / -1; }
+.stage-panel .stage-detour-actions { margin-top:7px; }
+.stage-panel #stage-return { width:100%; }
 .stage-panel #stage-end { grid-column:1 / -1; }
+
+/* Titles must not alter the height of the list rows or navigation cues. */
+.stage-panel #stage-controls { min-width:0; }
+.stage-panel .stage-title { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stage-panel #stage-progress, .stage-panel #stage-next-preview { min-height:1.45em; }
+.stage-panel .stage-list-line { display:flex; align-items:center; gap:5px; min-width:0; }
+.stage-panel .stage-list-line .stage-title { flex:1 1 0; }
+.stage-panel .stage-list-line input, .stage-panel .stage-list-line button, .stage-panel .stage-current-badge { flex:none; }
+.stage-panel .stage-list-line button { margin-inline:0; }
+.stage-panel .stage-current-badge { white-space:nowrap; }

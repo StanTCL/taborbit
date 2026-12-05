@@ -156,7 +156,7 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
         return {ok:false,error:'Open Stage in the window you want to present.'};
       const [state,rows]=await Promise.all([readStage(w),chrome.tabs.query({windowId:w})]);
       const choices=rows.filter(t=>t.windowId===w&&Number.isInteger(t.id)&&t.id>=0).sort((a,b)=>a.index-b.index)
-        .map(t=>({id:t.id,index:t.index,title:includeChoices&&typeof t.title==='string'?t.title.trim().slice(0,160):''}));
+        .map(t=>({id:t.id,index:t.index,title:includeChoices&&typeof t.title==='string'?t.title.trim().replace(/\s+/g,' ').slice(0,4096):''}));
       const live=new Set(choices.map(t=>t.id));
       // The browser only supplies titles when it allows access. Never read URLs or persist labels.
       const activeId=rows.find(t=>t.windowId===w&&t.active&&live.has(t.id))?.id??(live.has(origin.id)?origin.id:null);

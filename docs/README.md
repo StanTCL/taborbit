@@ -1,4 +1,4 @@
-# TabOrbit v1.10.0 RC
+# TabOrbit v1.10.1 RC
 
 ## Install or upgrade
 
@@ -41,7 +41,7 @@ Open **This window → Why did this tab move?** in the popup to see why the curr
 
 ## Run a demo with Stage
 
-1. In one window, open your demo tabs. In TabOrbit, choose **Open Stage side panel**, use **Add this tab** as you browse or tick multiple tabs, then drag them into order or use ↑ / ↓. Stage highlights the current tab on open; select **Find current tab** to reveal it again without switching tabs. Select **Show tab titles** only if you want names instead of tab-strip numbers; this uses Chrome’s optional Tabs permission. TabOrbit never saves titles or reads URLs.
+1. In one window, open your demo tabs. In TabOrbit, choose **Open Stage side panel**, use **Add this tab** as you browse or tick multiple tabs, then drag them into order or use ↑ / ↓. Long names stay on one line; hover a title to read it in full. Stage highlights the current tab on open; select **Find current tab** to reveal it again without switching tabs. Select **Show tab titles** only if you want names instead of tab-strip numbers; this uses Chrome’s optional Tabs permission. TabOrbit never saves titles or reads URLs.
 2. Check **Starts at step 1**, then select **Start Stage**. Replace or remove unavailable steps in the same panel before starting. During a presentation, **Skip to step** names the destination when a queued tab is missing. Use **Previous**, **Next**, or the suggested **Alt+Shift+D** shortcut for Next. Change the shortcut or assign one to **Back to Demo** in the browser’s extension shortcuts page.
 3. If you leave the current demo tab to answer a question, click **Back to Demo** to return to the same step. If that tab was closed or moved, use **Next** or **Previous** for a still-open step.
 4. Select **End Stage** to restore automatic placement in this window. The queue does not survive closing this window or restarting the browser. Stage is not a screen-sharing privacy control.

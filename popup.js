@@ -102,6 +102,16 @@ async function initStage(){
   const node=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
   const labelFor=t=>t.title||('Tab-strip position '+(t.index+1));
   const key=(type,id)=>type+'-'+id;
+  const oneLine=(n,text)=>{
+    n.textContent=text;
+    n.title=text;
+    return n;
+  };
+  const titleNode=text=>{
+    const el=oneLine(node('span',''),text);
+    el.classList.add('stage-title');
+    return el;
+  };
   function locateCurrent(){
     if(!currentRow)return;
     const list=pick.getBoundingClientRect(),row=currentRow.getBoundingClientRect();
@@ -125,8 +135,8 @@ async function initStage(){
       ({add:active||result?.available>=32||result?.available!==result?.total||!current||queuedAt>=0,start:active||!result?.total||result?.available!==result?.total,prev:!result?.canPrev,next:!result?.canNext,
       return:!active||!result?.currentAvailable,end:!active,clear:active||!result?.total,prune:active||result?.available===result?.total})[name];
     if(!valid){
-      progress.textContent=result?.error||'Stage is unavailable in this window.';
-      $('stage-current').textContent='';$('stage-add').textContent='Add this tab';
+      oneLine(progress,result?.error||'Stage is unavailable in this window.');
+      oneLine($('stage-current'),'');$('stage-add').textContent='Add this tab';
       return;
     }
     $('stage-prune').hidden=active||result.available===result.total;
@@ -136,32 +146,32 @@ async function initStage(){
     if(active){
       locateOnOpen=false;
       const index=result.step-1;
-      progress.textContent='Step '+result.step+' of '+result.total+' · '+format(result.queue[index]);
+      oneLine(progress,'Step '+result.step+' of '+result.total+' · '+format(result.queue[index]));
       const back=$('stage-return'), forward=$('stage-next'), previous=$('stage-prev');
       back.hidden=!result.detour||!result.currentAvailable;
       $('stage-detour').hidden=!result.detour&&result.currentAvailable;
-      $('stage-detour').textContent=!result.currentAvailable
+      oneLine($('stage-detour'),!result.currentAvailable
         ?'This presentation tab is gone. Choose another step or end Stage.'
-        :result.detour?'Off-script · Current tab: '+(current?labelFor(current):'unavailable'):'';
+        :result.detour?'Off-script · Current tab: '+(current?labelFor(current):'unavailable'):'');
       const offset=result.queue.slice(index+1).findIndex(id=>byId.has(id));
       const before=result.queue.slice(0,index).reverse().findIndex(id=>byId.has(id));
       forward.textContent=offset>0?'Skip to step '+(index+offset+2):'Next';
       previous.textContent=before>0?'Back to step '+(index-before):'Previous';
-      $('stage-next-preview').textContent=offset<0?'No more open steps.'
-        :(offset>0?offset+' unavailable · ':'')+'Next: '+format(result.queue[index+1+offset]);
+      oneLine($('stage-next-preview'),offset<0?'No more open steps.'
+        :(offset>0?offset+' unavailable · ':'')+'Next: '+format(result.queue[index+1+offset]));
       back.classList.toggle('primary',!back.hidden&&!back.disabled);
       forward.classList.toggle('primary',back.hidden&&!forward.disabled);
       return;
     }
     const first=result.queue[0];
-    progress.textContent=result.total?result.total+' queued · Starts at step 1: '+format(first):'0 queued · Pick the tabs you want to present.';
+    oneLine(progress,result.total?result.total+' queued · Starts at step 1: '+format(first):'0 queued · Pick the tabs you want to present.');
     if(result.available!==result.total){
       const missing=result.total-result.available;
-      progress.textContent=(first!==undefined&&!byId.has(first)?'Step 1 is unavailable. ':'')+
-        missing+' unavailable '+(missing===1?'step':'steps')+' · Replace or remove before starting.';
+      oneLine(progress,(first!==undefined&&!byId.has(first)?'Step 1 is unavailable. ':'')+
+        missing+' unavailable '+(missing===1?'step':'steps')+' · Replace or remove before starting.');
     }
     $('stage-add').textContent=queuedAt<0?'Add this tab':'Already added · Step '+(queuedAt+1);
-    $('stage-current').textContent=current?'Current tab: '+labelFor(current):'No current tab found.';
+    oneLine($('stage-current'),current?'Current tab: '+labelFor(current):'No current tab found.');
     find.disabled=!current||busy;
     titles.hidden=!chrome.permissions?.request;
     titles.disabled=busy;
@@ -173,7 +183,8 @@ async function initStage(){
       check.checked=liveQueue.includes(tab.id);
       check.disabled=busy||liveQueue.length!==result.total||(!check.checked&&liveQueue.length>=32);
       check.dataset.stageKey=key('pick',tab.id);
-      label.append(check,document.createTextNode(' '+labelFor(tab)));
+      label.classList.add('stage-list-line');
+      label.append(check,titleNode(labelFor(tab)));
       if(current?.id===tab.id){
         currentRow=row;
         row.classList.add('stage-current-row');
@@ -189,10 +200,10 @@ async function initStage(){
     }
     if(liveQueue.length!==result.total){
       result.queue.forEach((id,index)=>{
-        const row=node('li',format(id));
+        const row=node('li','');
+        const number=index+1;
+        row.append(titleNode(byId.has(id)?format(id):'Step '+number+' · Tab unavailable'));
         if(!byId.has(id)){
-          const number=index+1;
-          row.textContent='Step '+number+' · Tab unavailable';
           const repairButton=(label,type,args)=>{
             const button=node('button',label);
             button.type='button';
@@ -207,7 +218,10 @@ async function initStage(){
         ordered.append(row);
       });
     }else liveQueue.forEach((id,index)=>{
-      const row=node('li',format(id));
+      const row=node('li',''), line=node('div','');
+      line.classList.add('stage-list-line','stage-queue-line');
+      line.append(titleNode(format(id)));
+      row.append(line);
       row.draggable=!busy;
       const reorder=target=>{
         if(busy||target<0||target>=liveQueue.length||target===index)return;
@@ -221,7 +235,7 @@ async function initStage(){
         button.disabled=busy||index+offset<0||index+offset>=liveQueue.length;
         button.setAttribute('aria-label','Move '+format(id)+' '+direction);
         button.onclick=()=>reorder(index+offset);
-        row.append(button);
+        line.append(button);
       }
       row.ondragstart=e=>{dragged=id;e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move';};
       row.ondragend=()=>{dragged=null;row.classList.remove('drop-target');};

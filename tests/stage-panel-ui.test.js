@@ -32,7 +32,8 @@ document.body.classList.add('stage-panel');
 document.activeElement=document.body;
 const by=id=>elements.get('stage-'+id);
 const on=n=>({addListener:f=>events[n]=f});
-const choices=Array.from({length:14},(_,i)=>({id:i+1,index:i,title:''}));
+const fullTitle='A long demonstration title '.repeat(12).trim();
+const choices=Array.from({length:14},(_,i)=>({id:i+1,index:i,title:i===10?fullTitle:''}));
 let selected=13,queue=[],cursor=0,active=false,missing=null;
 const chrome={windows:{getCurrent:async()=>({id:10})},storage:{onChanged:on('storage')},
  tabs:{onActivated:on('activate')},runtime:{sendMessage:async m=>{
@@ -66,10 +67,16 @@ const activate=async id=>{selected=id;events.activate({windowId:10,tabId:id});aw
   await activate(11);
   assert.equal(by('tabs').children.findIndex(n=>n.classes.has('stage-current-row')),10);
   assert.equal(by('tabs').scrollTop,0,'tab changes do not move the list while editing');
+  const tabLabel=by('tabs').children[10].children[0].children[1];
+  assert.ok(tabLabel.classes.has('stage-title'));
+  assert.equal(tabLabel.title,fullTitle);
+  assert.equal(tabLabel.textContent,fullTitle,'screen readers retain the complete label');
   by('find').onclick();
   assert.ok(by('tabs').scrollTop>180,'manual find reveals current tab');
   await by('add').onclick();
   assert.deepEqual(queue,[11]);
+  assert.equal(by('queue').children[0].children[0].children[0].title,fullTitle);
+  assert.ok(by('progress').title.endsWith(fullTitle),'full Start cue is available on hover');
   assert.equal(by('add').disabled,true);
   assert.match(by('add').textContent,/Already added · Step 1/);
   await activate(6);await by('add').onclick();
