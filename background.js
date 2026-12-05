@@ -234,55 +234,55 @@ async function checkLessonWindow(w,queue,rows){
 }
 async function lessonMessage(msg,sender){
   if(!isToolbarPopup(sender)||sender.url!==chrome.runtime.getURL('stage-panel.html'))
-    return {ok:false,error:'Open lessons in the Stage side panel.'};
+    return {ok:false,error:'Open demos in the Stage side panel.'};
   return enqueue(async()=>{
     const fail=error=>({ok:false,error});
     try{
       const w=msg.windowId;
       if(!await isBoundWindow(w,true)||(await chrome.windows.get(w)).incognito)
-        return fail('Lessons require a normal, non-incognito window.');
-      if(!chrome.storage.local)return fail('Local lesson storage is unavailable.');
+        return fail('Saved demos require a normal, non-incognito window.');
+      if(!chrome.storage.local)return fail('Local demo storage is unavailable.');
       const listing=async()=>({ok:true,lessons:(await readLessons()).map(l=>({id:l.id,name:l.name,count:l.urls.length}))});
       if(msg.action==='lesson-list')return listing();
       if(msg.action==='lesson-accept'){
         const pending=await readLessonWindow(w);
-        if(!pending)return fail('No reopened lesson is awaiting review.');
+        if(!pending)return fail('No reopened demo is awaiting review.');
         const [stage,rows]=await Promise.all([readStage(w),chrome.tabs.query({windowId:w})]);
         const review=await checkLessonWindow(w,stage.tabs,rows);
-        if(stage.active||review?.waiting)return fail('Wait for the lesson tabs to finish loading first.');
+        if(stage.active||review?.waiting)return fail('Wait for the demo tabs to finish loading first.');
         await chrome.storage.session.set({[lessonWindowKey(w)]:{...pending,confirmed:true}});
         return {ok:true,message:'Opened tabs accepted for this session. Start Stage when ready.'};
       }
       if(msg.action==='lesson-preview'||msg.action==='lesson-save'){
-        if(!await hasTabAccess())return fail('Allow Tabs access to review URLs for this lesson.');
+        if(!await hasTabAccess())return fail('Allow Tabs access to review URLs for this demo.');
         const [stage,tabs]=await Promise.all([readStage(w),chrome.tabs.query({windowId:w})]);
-        if(stage.active||!stage.tabs.length)return fail('Build a Stage queue before saving a lesson.');
+        if(stage.active||!stage.tabs.length)return fail('Build a Stage queue before saving a demo.');
         const live=new Map(tabs.filter(t=>t.windowId===w).map(t=>[t.id,t]));
         const rows=stage.tabs.map((id,i)=>({id,step:i+1,url:lessonUrl(live.get(id)?.url)}));
         if(msg.action==='lesson-preview')return {ok:true,rows};
         const name=typeof msg.name==='string'?msg.name.trim().slice(0,80):'';
         const selected=msg.selected;
         if(!name||!Array.isArray(selected)||selected.length<1||selected.length>STAGE_LIMIT||new Set(selected.map(x=>x?.id)).size!==selected.length)
-          return fail('Name the lesson and select at least one page.');
+          return fail('Name the demo and select at least one page.');
         if(selected.some(x=>!x?.url||!rows.some(y=>y.id===x.id&&y.url===x.url)))
           return fail('A selected page changed. Review its URL again before saving.');
         const lessons=await readLessons();
-        if(lessons.length>=LESSON_MAX)return fail('You can keep 20 lessons. Remove one before saving another.');
-        if(lessons.some(l=>l.name.toLowerCase()===name.toLowerCase()))return fail('That lesson name is already in use.');
+        if(lessons.length>=LESSON_MAX)return fail('You can keep 20 demos. Remove one before saving another.');
+        if(lessons.some(l=>l.name.toLowerCase()===name.toLowerCase()))return fail('That demo name is already in use.');
         const urls=rows.filter(y=>selected.some(x=>x.id===y.id)).map(x=>x.url);
         if(!await isBoundWindow(w,true)||!await hasTabAccess())return fail('The window or Tabs permission changed. Try again.');
         await chrome.storage.local.set({[LESSON_LIBRARY]:[...lessons,{id:crypto.randomUUID(),name,urls}]});
-        return {...await listing(),message:'Lesson saved on this computer.'};
+        return {...await listing(),message:'Demo saved on this computer.'};
       }
       const lessons=await readLessons(), lesson=lessons.find(x=>x.id===msg.id);
-      if(!lesson)return fail('That saved lesson is unavailable.');
+      if(!lesson)return fail('That saved demo is unavailable.');
       if(msg.action==='lesson-delete'){
         await chrome.storage.local.set({[LESSON_LIBRARY]:lessons.filter(x=>x.id!==lesson.id)});
-        return {...await listing(),message:'Saved lesson removed; open tabs are unchanged.'};
+        return {...await listing(),message:'Saved demo removed; open tabs are unchanged.'};
       }
       if(msg.action==='lesson-open'){
         const win=await chrome.windows.create({type:'normal',focused:false,url:lesson.urls});
-        if(!Number.isInteger(win?.id)||win.id<0||win.id===w)return fail('Could not open a new lesson window.');
+        if(!Number.isInteger(win?.id)||win.id<0||win.id===w)return fail('Could not open a new demo window.');
         const rows=(await chrome.tabs.query({windowId:win.id})).filter(t=>t.windowId===win.id).sort((a,b)=>a.index-b.index);
         if(rows.length!==lesson.urls.length||rows.some(t=>!Number.isInteger(t.id)||t.id<0))
           return fail('Some pages did not open. Review the new window before presenting.');
@@ -291,10 +291,10 @@ async function lessonMessage(msg,sender){
           [lessonWindowKey(win.id)]:{name:lesson.name,steps},
           [stageKey(win.id)]:{tabs:steps.map(x=>x.id),cursor:null,active:false},
         });
-        return {ok:true,windowId:win.id,message:'Lesson opened in a new window. Review it before pressing Start Stage.'};
+        return {ok:true,windowId:win.id,message:'Demo opened in a new window. Review it before pressing Start Stage.'};
       }
-      return fail('Unknown lesson action.');
-    }catch(error){report(error);return fail('Could not complete the lesson action.');}
+      return fail('Unknown demo action.');
+    }catch(error){report(error);return fail('Could not complete the demo action.');}
   });
 }
 
@@ -312,7 +312,7 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
       const choices=rows.filter(t=>t.windowId===w&&Number.isInteger(t.id)&&t.id>=0).sort((a,b)=>a.index-b.index)
         .map(t=>({id:t.id,index:t.index,title:includeChoices&&showTitles&&typeof t.title==='string'?t.title.trim().replace(/\s+/g,' ').slice(0,4096):''}));
       const live=new Set(choices.map(t=>t.id));
-      // Normal Stage uses IDs only. URL comparison is confined to explicitly reopened lessons.
+      // Normal Stage uses IDs only. URL comparison is confined to explicitly reopened demos.
       const lesson=includeChoices?await checkLessonWindow(w,state.tabs,rows):null;
       const activeId=rows.find(t=>t.windowId===w&&t.active&&live.has(t.id))?.id??(live.has(origin.id)?origin.id:null);
       const describe=(s,currentTabId=activeId)=>({...stageSummary(s,live),queue:s.tabs.slice(),choices,currentTabId,lesson,detour:s.active&&currentTabId!==s.cursor});
@@ -369,7 +369,7 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
       if(action==='stage-start'){
         if(state.active)return fail('Stage is already on.');
         const ready=lesson??await checkLessonWindow(w,state.tabs,rows);
-        if(ready?.blocked)return fail('Review the opened lesson pages before starting Stage.');
+        if(ready?.blocked)return fail('Review the opened demo pages before starting Stage.');
         // The popup submits the exact queue it displayed. Never substitute a different first step.
         if((fromToolbar||requestedTabs!==undefined)&&(!Array.isArray(requestedTabs)||
           requestedTabs.length!==state.tabs.length||requestedTabs.some((id,i)=>id!==state.tabs[i])))

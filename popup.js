@@ -128,10 +128,10 @@ async function initStage(){
     $('lesson-ready').hidden=!review||result?.active;
     if(!review)return;
     $('lesson-ready-title').textContent='Ready check: '+review.name;
-    $('lesson-ready-text').textContent=review.waiting?'Waiting for lesson tabs to load.'
+    $('lesson-ready-text').textContent=review.waiting?'Waiting for demo tabs to load.'
       :review.confirmed?'You accepted the opened tabs for this session. Start Stage when ready.'
       :review.steps.length?'Some opened pages could not be verified. Review them before starting.'
-      :'Opened pages match this lesson. Start Stage when ready.';
+      :'Opened pages match this demo. Start Stage when ready.';
     const issues=$('lesson-issues');issues.replaceChildren();
     for(const step of review.steps){
       const reason={loading:'still loading',different:'opened a different page',unverified:'could not verify this URL'}[step.state];
@@ -146,7 +146,7 @@ async function initStage(){
     lessonsBusy=true;populateLessons();renderLessonReady();
     try{
       const response=await lessonRequest(action,payload);
-      if(!response?.ok){lessonStatus.textContent=response?.error||'That lesson action did not complete.';return;}
+      if(!response?.ok){lessonStatus.textContent=response?.error||'That demo action did not complete.';return;}
       if(response.lessons)lessons=response.lessons;
       if(action==='preview'){
         const list=$('lesson-urls');list.replaceChildren();draftRows=[];
@@ -164,8 +164,8 @@ async function initStage(){
       if(action==='save'){lessonForm.hidden=true;draftRows=[];$('lesson-name').value='';$('lesson-preview').focus();}
       if(action==='open')openedWindow=response.windowId;
       if(action==='accept')await run('state');
-      lessonStatus.textContent=response.message||(action==='list'&&!lessons.length?'No lessons saved yet.':'');
-    }catch{lessonStatus.textContent='The lesson action could not complete.';}
+      lessonStatus.textContent=response.message||(action==='list'&&!lessons.length?'No demos saved yet.':'');
+    }catch{lessonStatus.textContent='The demo action could not complete.';}
     finally{lessonsBusy=false;populateLessons();renderLessonReady();}
   }
   lessonTools.ontoggle=()=>{if(lessonTools.open)useLesson('list');};
@@ -189,16 +189,16 @@ async function initStage(){
   $('lesson-cancel').onclick=()=>{lessonForm.hidden=true;draftRows=[];$('lesson-preview').focus();populateLessons();};
   $('lesson-open').onclick=()=>useLesson('open',{id:lessonSelect.value});
   $('lesson-delete').onclick=()=>{
-    if(window.confirm('Remove this saved lesson from this browser profile? Open tabs will not close.'))
+    if(window.confirm('Remove this saved demo from this browser profile? Open tabs will not close.'))
       return useLesson('delete',{id:lessonSelect.value});
   };
   $('lesson-review-window').onclick=()=>{
     if(!Number.isInteger(openedWindow))return;
     const id=openedWindow;
-    if(!chrome.sidePanel?.open){lessonStatus.textContent='Open Stage from the toolbar in the new lesson window.';return;}
+    if(!chrome.sidePanel?.open){lessonStatus.textContent='Open Stage from the toolbar in the new demo window.';return;}
     const shown=chrome.sidePanel.open({windowId:id});
     Promise.all([shown,chrome.windows.update(id,{focused:true})]).catch(()=>{
-      lessonStatus.textContent='Switch to the new lesson window and open Stage from its toolbar.';
+      lessonStatus.textContent='Switch to the new demo window and open Stage from its toolbar.';
     });
   };
   confirmLesson.onclick=()=>useLesson('accept');

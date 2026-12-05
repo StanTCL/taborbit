@@ -1,3 +1,8 @@
+# 1.12.1 RC (private pilot)
+
+- Rename Saved lessons, Save as lesson, and Open lesson to Saved demos, Save as demo, and Open demo.
+- Keep saved items, permissions, and the separate Start Stage action unchanged.
+
 # 1.12.0 RC (private pilot)
 
 - Save as lesson previews the exact URLs you choose to save locally.

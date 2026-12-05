@@ -214,7 +214,12 @@ function fixture(){
   assert.equal(draft.rows[0].url,page);
   assert.equal(draft.rows[2].url,null,'non-web URLs cannot be saved');
   assert.equal((await lesson('save',{name:'Demo',selected:[{id:104,url:redirect}]})).ok,false,'reject stale or fabricated URL approval');
+  saved.local.stageLessonsV1=[{id:'previous-release-id',name:'Existing saved item',urls:[page]}];
+  const previous=await lesson('list');
+  assert.equal(previous.lessons[0].id,'previous-release-id','preserve the existing data key and item format');
+  assert.equal((await lesson('delete',{id:'previous-release-id'})).ok,true);
   const savedLesson=await lesson('save',{name:'Demo',selected:[{id:104,url:page}]});
+  assert.equal(savedLesson.message,'Demo saved on this computer.');
   const id=savedLesson.lessons[0].id;
   assert.deepEqual(Array.from(saved.local.stageLessonsV1[0].urls),[page],'only selected URLs are kept locally');
   assert.equal(JSON.stringify(await saved.popup('stage-state',1)).includes(page),false,'normal Stage responses still exclude URLs');

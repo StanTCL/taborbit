@@ -65,3 +65,6 @@ assert.equal(manifest.commands['back-to-last-tab'].suggested_key,undefined);
 
 for(const id of ['lesson-tools','lesson-open','lesson-form','lesson-ready','lesson-accept']) assert.ok(ids(panel).includes(id));
 assert.ok(!ids(popup).some(id=>id.startsWith('lesson-')));
+
+assert.match(panel,/Saved demos/);assert.match(panel,/Save as demo/);assert.match(panel,/Open demo/);assert.doesNotMatch(panel,/Open lesson|Save as lesson|Saved lessons/);
+assert.match(panel,/Start Stage/);
