@@ -1,3 +1,9 @@
+# 1.11.0 RC (private candidate)
+
+- Last tab switches to the previously active tab in the same window without rearranging the strip or advancing Stage.
+- Assign Back to last tab in Chrome’s extension shortcuts. Existing suggested keys are unchanged.
+- Keeps two tab IDs per window in session storage, with no title or URL access added.
+
 # 1.10.2 RC (private candidate)
 
 - Open Stage and New centred tab are side by side in Quick actions. Manual and timed pause are grouped separately.

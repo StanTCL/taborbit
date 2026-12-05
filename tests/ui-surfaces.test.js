@@ -58,3 +58,7 @@ assert.match(popup,/class="launch-row"[\s\S]*id="new"[\s\S]*id="open-stage-panel
  'New tab and Stage belong in the same quick action row');
 assert.ok(panel.indexOf('id="stage-start"')<panel.indexOf('id="stage-queue"'),'Start stays above the scrolling queue');
 assert.match(panel,/id="stage-find"[^>]*aria-controls="stage-tabs"/);
+
+assert.ok(ids(popup).includes('last-tab'));
+assert.ok(manifest.commands['back-to-last-tab']);
+assert.equal(manifest.commands['back-to-last-tab'].suggested_key,undefined);

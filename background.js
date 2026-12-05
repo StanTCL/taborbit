@@ -4,6 +4,52 @@ let generation=0,timer=null,queue=Promise.resolve();
 const fresh=new Map(),direct=new Set(),directIds=new Map();
 const manual=new Map(),lastMove=new Map(),expected=new Map(),undoByWindow=new Map();
 let startupUntil=0;
+const lastTabKey=w=>'last_tab_'+w;
+const lastFocusOnly=new Map();
+async function rememberLastTab(w,id){
+  if(!Number.isInteger(w)||w<0||!Number.isInteger(id)||id<0||!chrome.storage.session.set)return;
+  const key=lastTabKey(w), pair=(await chrome.storage.session.get?.(key))?.[key];
+  const ids=Array.isArray(pair)?pair.filter(x=>Number.isInteger(x)&&x>=0):[];
+  if(ids[0]!==id)await chrome.storage.session.set({[key]:[id,...ids.filter(x=>x!==id)].slice(0,2)});
+}
+function focusOnlyVisit(w,id){
+  const cue=lastFocusOnly.get(w);
+  if(cue&&cue.id===id&&cue.until>=Date.now())return true;
+  if(cue)lastFocusOnly.delete(w);
+  return false;
+}
+async function backToLastTab(fromToolbar=false){
+  cancel();const token=generation;
+  return enqueue(async()=>{
+    try{
+      const [active]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+      const w=active?.windowId;
+      const interrupted={ok:false,error:'The current window or tab changed. Try again.'};
+      if(!active||token!==generation||!await isBoundWindow(w,fromToolbar))return interrupted;
+      const key=lastTabKey(w), ids=(await chrome.storage.session.get?.(key))?.[key];
+      const target=Array.isArray(ids)?ids.find(id=>id!==active.id):undefined;
+      if(!Number.isInteger(target)||target<0){
+        await rememberLastTab(w,active.id);
+        return {ok:false,error:'Switch to another tab in this window first.'};
+      }
+      const prior=await chrome.tabs.get(target).catch(()=>null);
+      if(prior?.windowId!==w){
+        if(token===generation&&chrome.storage.session.set)await chrome.storage.session.set({[key]:[active.id]});
+        return {ok:false,error:'The previous tab closed or moved to another window.'};
+      }
+      const [selection,eligible]=await Promise.all([chrome.tabs.query({active:true,windowId:w}),isBoundWindow(w,fromToolbar)]);
+      if(token!==generation||!eligible||selection.length!==1||selection[0].id!==active.id)return interrupted;
+      const cue={id:target,until:Date.now()+1500};
+      bounded(lastFocusOnly,w,cue);
+      try{
+        await chrome.tabs.update(target,{active:true});
+        const [confirmed]=await chrome.tabs.query({active:true,windowId:w});
+        if(confirmed?.id!==target){if(lastFocusOnly.get(w)===cue)lastFocusOnly.delete(w);return interrupted;}
+        return {ok:true};
+      }catch(error){if(lastFocusOnly.get(w)===cue)lastFocusOnly.delete(w);throw error;}
+    }catch(error){report(error);return {ok:false,error:'Could not switch to the previous tab.'};}
+  });
+}
 // Only a single decision for the current focus generation; never persisted.
 let movementDecision=null;
 function noteMovementDecision(id,w,token,reason){
@@ -560,18 +606,32 @@ async function createCentred(){
 }
 // Ignore activations in background windows (e.g. scripted tab creation).
 chrome.tabs.onActivated.addListener(({tabId,windowId})=>{
+  enqueue(()=>rememberLastTab(windowId,tabId));
   noteCloseActivation(tabId,windowId);
+  if(focusOnlyVisit(windowId,tabId)){
+    cancel();noteMovementDecision(tabId,windowId,generation,'last-tab');
+    return;
+  }
   chrome.windows.get(windowId).then(win=>{if(win.focused&&!direct.has(windowId)){for(const [id,m] of fresh)if(m.windowId===windowId&&id!==tabId)fresh.delete(id);const stamp=directIds.get(tabId);directIds.clear();if(!stamp||Date.now()-stamp>2000)return current();}}).catch(report);
 });
-async function current(){cancel();const token=generation;try{const [t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(t&&token===generation&&(await chrome.windows.get(t.windowId)).focused&&token===generation)schedule(t.id,t.windowId);}catch{}}
+async function current(){
+  cancel();const token=generation;
+  try{
+    const [t]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+    if(!t||token!==generation||!(await chrome.windows.get(t.windowId)).focused||token!==generation)return;
+    enqueue(()=>rememberLastTab(t.windowId,t.id));
+    if(focusOnlyVisit(t.windowId,t.id)){noteMovementDecision(t.id,t.windowId,token,'last-tab');return;}
+    schedule(t.id,t.windowId);
+  }catch{}
+}
 chrome.windows.onFocusChanged.addListener(w=>{closePlans.clear();if(w===chrome.windows.WINDOW_ID_NONE)cancel();else current();});
-chrome.windows.onRemoved.addListener(w=>{closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w,windowRuleKey(w),stageKey(w)]));});
+chrome.windows.onRemoved.addListener(w=>{closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);lastFocusOnly.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w,windowRuleKey(w),stageKey(w),lastTabKey(w)]));});
 chrome.tabs.onMoved?.addListener((id,info)=>{const e=expected.get(id);expected.delete(id);if(e&&e.index===info.toIndex&&e.until>=Date.now())return;bounded(manual,id,Date.now()+30000);undoByWindow.delete(info.windowId);cancel();});
 chrome.tabs.onRemoved.addListener((id,info)=>{noteCloseRemoval(id,info);fresh.delete(id);directIds.delete(id);manual.delete(id);lastMove.delete(id);expected.delete(id); /* stale IDs are pruned on next visit */});
 async function badge(){const s=await settings();await chrome.action.setBadgeText({text:s.paused?'OFF':''});await chrome.action.setBadgeBackgroundColor({color:'#777777'});await chrome.action.setTitle({title:'TabOrbit: '+(s.paused?'paused (open controls)':s.mode+' (open controls)')});}
 async function toggle(){const s=await settings();await chrome.storage.sync.set({paused:!s.paused});}
 chrome.action.onClicked.addListener(()=>toggle().catch(report));
-chrome.commands.onCommand.addListener(c=>{if(c==='toggle-pause')toggle().catch(report);if(c==='new-centred-tab'){cancel();enqueue(createCentred);}if(c==='undo-move')undo().catch(report);if(c==='stage-next'||c==='stage-return')stageAction(c).catch(report);});
+chrome.commands.onCommand.addListener(c=>{if(c==='toggle-pause')toggle().catch(report);if(c==='new-centred-tab'){cancel();enqueue(createCentred);}if(c==='undo-move')undo().catch(report);if(c==='back-to-last-tab')backToLastTab().catch(report);if(c==='stage-next'||c==='stage-return')stageAction(c).catch(report);});
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'&&Object.hasOwn(changes,timedPauseKey)){cancel();closePlans.clear();return;}if(area==='sync'&&changes.closeFocus){closeSettingsEpoch++;setCloseMode(changes.closeFocus.newValue);}if(area==='sync'&&Object.keys(changes).some(k=>k in DEFAULTS)){badge().catch(report);current();}});
 chrome.runtime.onInstalled.addListener(()=>{badge().catch(report);current();});
 chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel();badge().catch(report);});
@@ -581,6 +641,7 @@ chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   const task=STAGE_ACTIONS.has(msg?.action)?()=>stageAction(msg.action,msg.windowId,msg.tabs,true,fromToolbar):
     msg?.action==='movement-reason'?describeCurrentMovement:
     msg?.action==='undo'?undo:
+    msg?.action==='last-tab'&&fromToolbar?()=>backToLastTab(true):
     msg?.action==='new'?()=>{cancel();return enqueue(createCentred)}:
     ['read-window-rule','set-window-rule'].includes(msg?.action)?()=>windowRuleMessage(msg,fromToolbar):
     msg?.action==='move'&&['left','centre','right'].includes(position)?()=>moveActiveOnce(position):null;

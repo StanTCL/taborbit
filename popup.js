@@ -30,6 +30,7 @@ function render(){
 function commit(patch){queue=queue.then(async()=>{const change=Object.fromEntries(Object.entries(patch).filter(([k,v])=>saved[k]!==v));if(Object.keys(change).length){await chrome.storage.sync.set(change);Object.assign(saved,change);}}).catch(e=>{$('status').textContent=String(e)});}
 const movementReasonText=Object.freeze({
   stage:'Automatic placement is paused while Stage is on in this window.',
+  'last-tab':'Switched back to this tab without moving it.',
   unknown:'No recent decision for this tab.',
   paused:'TabOrbit is paused.',
   'timed-pause':'A timed pause is active.',
@@ -362,10 +363,10 @@ async function init(){
   $('timed-pause').onclick=changeTimedPause;
   $('options').onclick=()=>chrome.runtime.openOptionsPage();
   for(const [id,position] of [['move-front','left'],['move-centre','centre'],['move-back','right']])$(id).onclick=()=>moveOnce(position);
-  for(const id of ['undo','new'])$(id).onclick=async()=>{
+  for(const id of ['undo','new','last-tab'])$(id).onclick=async()=>{
     try{
       const r=await chrome.runtime.sendMessage({action:id});
-      $('status').textContent=r?.ok?(id==='undo'?'Action undone. '+r.remaining+' remaining.':'New tab requested.'):r?.error||'Unavailable';
+      $('status').textContent=r?.ok?(id==='undo'?'Action undone. '+r.remaining+' remaining.':id==='last-tab'?'Switched to the previous tab.':'New tab requested.'):r?.error||'Unavailable';
       if(document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
     }catch(e){$('status').textContent=String(e);}
   };
