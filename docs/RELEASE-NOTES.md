@@ -1,3 +1,9 @@
+# 1.12.0 RC (private pilot)
+
+- Save as lesson previews the exact URLs you choose to save locally.
+- Open lesson opens a separate normal window and prepares a queue without starting Stage. The ready check distinguishes changed pages, loading tabs, and URLs it cannot verify.
+- No new required permission, no cloud sync, no commercial features or public release.
+
 # 1.11.0 RC (private candidate)
 
 - Last tab switches to the previously active tab in the same window without rearranging the strip or advancing Stage.

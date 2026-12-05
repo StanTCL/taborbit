@@ -154,3 +154,9 @@ details[open]>summary { margin-bottom:8px; }
 .stage-panel .stage-open-heading { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:12px; }
 .stage-panel .stage-open-heading h3 { margin:0; flex:1 1 120px; }
 .stage-panel .stage-open-heading button { min-height:36px; padding:4px 7px; }
+
+.stage-panel #lesson-tools { margin:8px 0 12px; border-bottom:1px solid var(--ink); padding-bottom:8px; }
+.stage-panel #lesson-ready { margin:8px 0; border:1px solid var(--ink); padding:7px; }
+.stage-panel #lesson-urls label { display:flex; align-items:flex-start; gap:5px; }
+.stage-panel #lesson-urls span, .stage-panel #lesson-issues li { overflow-wrap:anywhere; }
+.stage-panel #lesson-name, .stage-panel #lesson-select { width:100%; }

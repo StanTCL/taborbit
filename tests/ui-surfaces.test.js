@@ -62,3 +62,6 @@ assert.match(panel,/id="stage-find"[^>]*aria-controls="stage-tabs"/);
 assert.ok(ids(popup).includes('last-tab'));
 assert.ok(manifest.commands['back-to-last-tab']);
 assert.equal(manifest.commands['back-to-last-tab'].suggested_key,undefined);
+
+for(const id of ['lesson-tools','lesson-open','lesson-form','lesson-ready','lesson-accept']) assert.ok(ids(panel).includes(id));
+assert.ok(!ids(popup).some(id=>id.startsWith('lesson-')));

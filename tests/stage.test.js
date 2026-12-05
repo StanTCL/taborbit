@@ -3,7 +3,8 @@ const flush=()=>new Promise(r=>setImmediate(r));
 const settle=async()=>{await flush();await flush();};
 const stub={addListener(){}};
 function fixture(){
-  const session={}, events={}, moves=[], updates=[], timers=new Map();
+  const session={}, local={}, events={}, moves=[], updates=[], timers=new Map();
+  let tabsAllowed=false;
   const event=n=>({addListener:f=>events[n]=f});
   let focused=1,lastFocused=1,seq=0,ctx,redirectedTab=null;
   const popup='chrome-extension://self/popup.html';
@@ -22,17 +23,23 @@ function fixture(){
     },update:async(id,patch)=>{assert.deepEqual(Object.keys(patch),['active']);assert.equal(patch.active,true);updates.push(id);select(redirectedTab??id);return {...find(id)};},
     move:async(id,{index})=>{const t=find(id),row=windows.get(t.windowId),from=t.index;moves.push(id);row.splice(index,0,row.splice(from,1)[0]);row.forEach((x,i)=>x.index=i);events.moved(id,{windowId:t.windowId,fromIndex:from,toIndex:index});},
     onActivated:event('activate'),onCreated:event('create'),onMoved:event('moved'),onRemoved:event('remove')},
-    windows:{get:async w=>{if(!windows.has(w))throw Error('missing window');return {id:w,type:'normal',focused:w===focused};},getLastFocused:async()=>({id:lastFocused,type:'normal'}),WINDOW_ID_NONE:-1,onFocusChanged:event('focus'),onRemoved:event('windowRemoved')},
-    storage:{sync:{get:async d=>({...d,...prefs}),set:async()=>{throw Error('Stage must not write sync storage');}},
+    windows:{get:async w=>{if(!windows.has(w))throw Error('missing window');return {id:w,type:'normal',focused:w===focused};},getLastFocused:async()=>({id:lastFocused,type:'normal'}),create:async info=>{
+      const w=3;
+      windows.set(w,info.url.map((url,index)=>({id:w*100+index,index,windowId:w,url,status:'complete',active:index===0,pinned:false,groupId:-1})));
+      assert.equal(info.focused,false);
+      return {id:w};
+    },WINDOW_ID_NONE:-1,onFocusChanged:event('focus'),onRemoved:event('windowRemoved')},
+    permissions:{contains:async()=>tabsAllowed},
+    storage:{local:{get:async k=>({[k]:local[k]}),set:async data=>Object.assign(local,data)},sync:{get:async d=>({...d,...prefs}),set:async()=>{throw Error('Stage must not write sync storage');}},
       session:{get:async k=>({[k]:session[k]}),set:async x=>Object.assign(session,x),remove:async keys=>[].concat(keys).forEach(k=>delete session[k])},
       onChanged:event('settings')},
     action:{onClicked:stub,setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{},setTitle:async()=>{}},
     runtime:{id:'self',getURL:path=>'chrome-extension://self/'+path,onInstalled:stub,onStartup:stub,onMessage:event('message')},commands:{onCommand:event('command')},
   };
-  function launch(){timers.clear();ctx=vm.createContext({chrome,console,setTimeout:f=>(timers.set(++seq,f),seq),clearTimeout:id=>timers.delete(id)});
+  function launch(){timers.clear();ctx=vm.createContext({chrome,console,URL,crypto:require('node:crypto').webcrypto,setTimeout:f=>(timers.set(++seq,f),seq),clearTimeout:id=>timers.delete(id)});
     ctx.importScripts=path=>vm.runInContext(fs.readFileSync(path,'utf8'),ctx);vm.runInContext(fs.readFileSync('background.js','utf8'),ctx);}
   launch();
-  return {session,windows,moves,updates,find,redirect:id=>{redirectedTab=id;},
+  return {session,local,permitTabs:allowed=>{tabsAllowed=allowed;},windows,moves,updates,find,redirect:id=>{redirectedTab=id;},
     active:()=>windows.get(lastFocused).find(t=>t.active).id,
     activate:async id=>{select(id);await settle();},
     focus:async w=>{focused=w;if(w>=0)lastFocused=w;events.focus(w);await settle();},
@@ -192,6 +199,50 @@ function fixture(){
   assert.equal(visit.active(),104);
   await visit.closeWindow(1);
   assert.equal(visit.session.last_tab_1,undefined);
+  const saved=fixture(), side={url:'chrome-extension://self/stage-panel.html'};
+  const lesson=(action,params={},w=1)=>saved.popup('lesson-'+action,w,params,side);
+  const page='https://example.test/lesson?view=demo', ignored='https://example.test/optional', redirect='https://example.test/auth';
+  saved.find(104).url=page;
+  saved.find(103).url=ignored;
+  saved.find(100).url='file:///private';
+  await saved.popup('stage-set-queue',1,{tabs:[104,103,100]},side);
+  assert.equal((await saved.popup('lesson-list',1)).ok,false,'only the Stage side panel can manage lessons');
+  assert.equal((await lesson('preview')).ok,false,'preview needs explicitly granted Tabs access');
+  assert.deepEqual(Object.keys(saved.local),[],'preview must not write local lesson data');
+  saved.permitTabs(true);
+  const draft=await lesson('preview');
+  assert.equal(draft.rows[0].url,page);
+  assert.equal(draft.rows[2].url,null,'non-web URLs cannot be saved');
+  assert.equal((await lesson('save',{name:'Demo',selected:[{id:104,url:redirect}]})).ok,false,'reject stale or fabricated URL approval');
+  const savedLesson=await lesson('save',{name:'Demo',selected:[{id:104,url:page}]});
+  const id=savedLesson.lessons[0].id;
+  assert.deepEqual(Array.from(saved.local.stageLessonsV1[0].urls),[page],'only selected URLs are kept locally');
+  assert.equal(JSON.stringify(await saved.popup('stage-state',1)).includes(page),false,'normal Stage responses still exclude URLs');
+  saved.permitTabs(false);
+  const opened=await lesson('open',{id});
+  assert.equal(opened.windowId,3,'opens a separate window even when URL access is revoked');
+  assert.equal(saved.active(),100,'opening a lesson does not steal focus from setup');
+  await saved.focus(3);
+  let check=await saved.popup('stage-state',3,{},side);
+  assert.equal(check.active,false,'opening does not start Stage');
+  assert.equal(check.lesson.steps[0].state,'unverified');
+  saved.permitTabs(true);
+  saved.find(300).url=redirect;
+  saved.find(300).status='loading';
+  check=await saved.popup('stage-state',3,{},side);
+  assert.equal(check.lesson.steps[0].state,'loading');
+  assert.equal((await lesson('accept',{},3)).ok,false,'cannot accept while still loading');
+  saved.find(300).status='complete';
+  check=await saved.popup('stage-state',3,{},side);
+  assert.equal(check.lesson.steps[0].state,'different','redirect is labelled without guessing it is a login page');
+  assert.equal(check.lesson.steps[0].current,redirect);
+  assert.equal((await saved.popup('stage-start',3,{tabs:[300]},side)).ok,false,'Stage requires explicit review before starting');
+  assert.equal((await lesson('accept',{},3)).ok,true);
+  assert.equal((await saved.popup('stage-start',3,{tabs:[300]},side)).ok,true);
+  assert.equal(saved.session.lesson_review_3,undefined);
+  assert.deepEqual(Array.from(saved.local.stageLessonsV1[0].urls),[page],'accepting a redirect does not edit the saved deck');
+  assert.equal((await lesson('delete',{id},3)).ok,true);
+  assert.equal(saved.windows.get(3).length,1,'deleting a saved lesson must not close open tabs');
   const html=fs.readFileSync('stage-panel.html','utf8');
   for(const id of ['stage-controls','stage-add','stage-start','stage-next','stage-return','stage-prev','stage-end','stage-clear'])assert.ok(html.includes('id="'+id+'"'));
   const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
