@@ -1,3 +1,8 @@
+# 1.10.1 RC (private candidate)
+
+- Stage’s current, queued, and upcoming tab labels fit on one line and show the full label on hover. List controls and navigation keep their position with long titles.
+- Detour-only controls sit below the fixed navigation rows. No new permissions or public release.
+
 # 1.10.0 RC (private candidate)
 
 - The toolbar has one Stage entry point, Open Stage side panel. Set up and run Stage in the side panel only.
