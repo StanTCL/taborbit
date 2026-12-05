@@ -2,7 +2,7 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.9.0 RC.** Private release candidate, not a public store release.
+**Current branch: v1.10.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
@@ -77,7 +77,7 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 
 ### Stage: present from open tabs
 
-Choose **Open Stage side panel** in the toolbar. The panel stays available as you switch tabs, so no need to reopen the popup to click Next. **Set up Stage** in the toolbar is still available as a fallback. The side panel highlights your current tab and reveals it in the tab list when opened. Use **Add this tab** as you browse, or tick multiple tabs and drag or use the arrow buttons to order them. **Find current tab** repositions the list on demand without switching tabs. The presentation view keeps controls visible, shows the next available step, and shows **Back to Demo** only off-script. Select **Start Stage** to jump to step 1 in Presentation order, not the leftmost browser tab. If step 1 disappears, remove unavailable steps before starting. The live panel shows progress and brings **Back to Demo** forward when you detour. **End Stage** restores the window’s normal automatic placement and after-close focus. Stage does not hide tabs from screen share.
+Choose **Open Stage side panel** in the toolbar. The panel stays available as you switch tabs, so no need to reopen the popup to click Next. Stage setup is available only in the side panel. The side panel highlights your current tab and reveals it in the tab list when opened. Use **Add this tab** as you browse, or tick multiple tabs and drag or use the arrow buttons to order them. **Find current tab** repositions the list on demand without switching tabs. The presentation view keeps controls visible, shows the next available step, and shows **Back to Demo** only off-script. Select **Start Stage** to jump to step 1 in Presentation order, not the leftmost browser tab. If a queued tab disappears before starting, use **Replace with current tab**, **Remove step**, or **Remove unavailable steps**. During a presentation, **Skip to step** shows the destination if an upcoming step is unavailable. The live panel shows progress and brings **Back to Demo** forward when you detour. **End Stage** restores the window’s normal automatic placement and after-close focus. Stage does not hide tabs from screen share.
 
 The **+ New centred tab** button is at the top of the popup. It creates a tab without adding it to the Stage queue. **Automatically place new tabs** is a separate setting for foreground tabs opened normally.
 

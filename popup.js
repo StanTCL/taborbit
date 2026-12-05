@@ -88,15 +88,14 @@ async function initWindowRule(){
 }
 async function initStage(){
   const panel=$('stage-controls');
-  const persistent=document.body?.classList?.contains('stage-panel');
-  if(!panel||(!persistent&&panel.tagName!=='DETAILS')||!chrome.windows?.getCurrent)return;
+  if(!panel||!chrome.windows?.getCurrent)return;
   const w=(await chrome.windows.getCurrent())?.id;
   if(!Number.isInteger(w)||w<0)throw Error('No current browser window.');
   const status=$('stage-status'), progress=$('stage-progress');
   const pick=$('stage-tabs'), ordered=$('stage-queue'), titles=$('stage-titles');
   const actions=['add','start','prev','next','return','end','clear','prune'];
   const permission={permissions:['tabs']};
-  const find=persistent?$('stage-find'):null;
+  const find=$('stage-find');
   let result,busy=false,needsRefresh=false,titleAccess=false,dragged=null;
   let locateOnOpen=true,currentRow=null;
   const request=(action,tabs)=>chrome.runtime.sendMessage({action:'stage-'+action,windowId:w,tabs});
@@ -117,17 +116,17 @@ async function initStage(){
     const active=valid&&result.active;
     $('stage-setup').hidden=active;
     $('stage-play').hidden=!active;
-    const heading=persistent?$('stage-heading'):panel.querySelector('summary');
+    const heading=$('stage-heading');
     heading.textContent=active?'Stage is live':'Set up Stage';
-    if(find)find.disabled=true;
+    find.disabled=true;
     const current=result?.choices?.find(t=>t.id===result.currentTabId);
     const queuedAt=current?result.queue.indexOf(current.id):-1;
     for(const name of actions)$('stage-'+name).disabled=!valid||busy||
-      ({add:active||result?.available>=32||result?.available!==result?.total||(persistent&&(!current||queuedAt>=0)),start:active||!result?.choices?.some(t=>t.id===result.queue[0]),prev:!result?.canPrev,next:!result?.canNext,
+      ({add:active||result?.available>=32||result?.available!==result?.total||!current||queuedAt>=0,start:active||!result?.total||result?.available!==result?.total,prev:!result?.canPrev,next:!result?.canNext,
       return:!active||!result?.currentAvailable,end:!active,clear:active||!result?.total,prune:active||result?.available===result?.total})[name];
     if(!valid){
       progress.textContent=result?.error||'Stage is unavailable in this window.';
-      if(persistent){$('stage-current').textContent='';$('stage-add').textContent='Add this tab';}
+      $('stage-current').textContent='';$('stage-add').textContent='Add this tab';
       return;
     }
     $('stage-prune').hidden=active||result.available===result.total;
@@ -135,29 +134,35 @@ async function initStage(){
     const liveQueue=result.queue.filter(id=>byId.has(id));
     const format=id=>byId.has(id)?labelFor(byId.get(id)):'Tab unavailable';
     if(active){
-      if(!persistent)panel.open=true;
-      else locateOnOpen=false;
-      progress.textContent=(persistent?'Step ':'')+result.step+' of '+result.total+' · '+format(result.queue[result.step-1])+
-        (!persistent&&result.detour?' · Off-script':'');
-      if(persistent){
-        $('stage-return').hidden=!result.detour;
-        $('stage-detour').hidden=!result.detour;
-        $('stage-detour').textContent=result.detour?'Off-script · Current tab: '+(current?labelFor(current):'unavailable'):'';
-        const next=result.queue.slice(result.step).find(id=>byId.has(id));
-        $('stage-next-preview').textContent=next===undefined?'No more open steps.':'Next: '+format(next);
-      }
-      $('stage-return').classList.toggle('primary',result.detour);
-      $('stage-next').classList.toggle('primary',!result.detour);
+      locateOnOpen=false;
+      const index=result.step-1;
+      progress.textContent='Step '+result.step+' of '+result.total+' · '+format(result.queue[index]);
+      const back=$('stage-return'), forward=$('stage-next'), previous=$('stage-prev');
+      back.hidden=!result.detour||!result.currentAvailable;
+      $('stage-detour').hidden=!result.detour&&result.currentAvailable;
+      $('stage-detour').textContent=!result.currentAvailable
+        ?'This presentation tab is gone. Choose another step or end Stage.'
+        :result.detour?'Off-script · Current tab: '+(current?labelFor(current):'unavailable'):'';
+      const offset=result.queue.slice(index+1).findIndex(id=>byId.has(id));
+      const before=result.queue.slice(0,index).reverse().findIndex(id=>byId.has(id));
+      forward.textContent=offset>0?'Skip to step '+(index+offset+2):'Next';
+      previous.textContent=before>0?'Back to step '+(index-before):'Previous';
+      $('stage-next-preview').textContent=offset<0?'No more open steps.'
+        :(offset>0?offset+' unavailable · ':'')+'Next: '+format(result.queue[index+1+offset]);
+      back.classList.toggle('primary',!back.hidden&&!back.disabled);
+      forward.classList.toggle('primary',back.hidden&&!forward.disabled);
       return;
     }
     const first=result.queue[0];
     progress.textContent=result.total?result.total+' queued · Starts at step 1: '+format(first):'0 queued · Pick the tabs you want to present.';
-    if(persistent){
-      if(first!==undefined&&!byId.has(first))progress.textContent='Step 1 is unavailable. Remove unavailable steps and review the starting tab.';
-      $('stage-add').textContent=queuedAt<0?'Add this tab':'Already added · Step '+(queuedAt+1);
-      $('stage-current').textContent=current?'Current tab: '+labelFor(current):'No current tab found.';
-      find.disabled=!current||busy;
+    if(result.available!==result.total){
+      const missing=result.total-result.available;
+      progress.textContent=(first!==undefined&&!byId.has(first)?'Step 1 is unavailable. ':'')+
+        missing+' unavailable '+(missing===1?'step':'steps')+' · Replace or remove before starting.';
     }
+    $('stage-add').textContent=queuedAt<0?'Add this tab':'Already added · Step '+(queuedAt+1);
+    $('stage-current').textContent=current?'Current tab: '+labelFor(current):'No current tab found.';
+    find.disabled=!current||busy;
     titles.hidden=!chrome.permissions?.request;
     titles.disabled=busy;
     titles.textContent=titleAccess?'Hide tab titles':'Show tab titles';
@@ -169,7 +174,7 @@ async function initStage(){
       check.disabled=busy||liveQueue.length!==result.total||(!check.checked&&liveQueue.length>=32);
       check.dataset.stageKey=key('pick',tab.id);
       label.append(check,document.createTextNode(' '+labelFor(tab)));
-      if(persistent&&current?.id===tab.id){
+      if(current?.id===tab.id){
         currentRow=row;
         row.classList.add('stage-current-row');
         const badge=node('span','Current tab');
@@ -183,7 +188,24 @@ async function initStage(){
       };
     }
     if(liveQueue.length!==result.total){
-      for(const id of result.queue)ordered.append(node('li',format(id)));
+      result.queue.forEach((id,index)=>{
+        const row=node('li',format(id));
+        if(!byId.has(id)){
+          const number=index+1;
+          row.textContent='Step '+number+' · Tab unavailable';
+          const repairButton=(label,type,args)=>{
+            const button=node('button',label);
+            button.type='button';
+            button.dataset.stageKey=key(type,id);
+            button.setAttribute('aria-label',label+' for step '+number);
+            button.onclick=()=>run('repair',args);
+            row.append(button);
+          };
+          if(current&&queuedAt<0)repairButton('Replace with current tab','replace',[id,current.id]);
+          repairButton('Remove step','remove',[id]);
+        }
+        ordered.append(row);
+      });
     }else liveQueue.forEach((id,index)=>{
       const row=node('li',format(id));
       row.draggable=!busy;
@@ -221,13 +243,13 @@ async function initStage(){
       target?.focus({preventScroll:true});
     }
     [pick.scrollTop,ordered.scrollTop]=scroll;
-    if(persistent&&locateOnOpen&&currentRow){locateOnOpen=false;locateCurrent();}
+    if(locateOnOpen&&currentRow){locateOnOpen=false;locateCurrent();}
   }
   async function run(action,tabs){
     if(busy)return;
     busy=true;
     const focusedId=document.activeElement?.id;
-    if(find)find.disabled=true;
+    find.disabled=true;
     // Keep the editor DOM intact while saving so keyboard focus is not lost.
     for(const name of actions)$('stage-'+name).disabled=true;
     try{
@@ -238,19 +260,31 @@ async function initStage(){
     }catch{status.textContent='Stage is unavailable. Reopen TabOrbit and try again.';}
     finally{
       busy=false;renderStage();
-      if(persistent&&Number.isInteger(result?.total)){
+      if(Number.isInteger(result?.total)){
         const focusEnabled=(...ids)=>ids.map($).find(b=>b&&!b.disabled&&!b.hidden)?.focus({preventScroll:true});
-        if(focusedId==='stage-start'&&result.active)focusEnabled('stage-next','stage-end');
-        if(focusedId==='stage-return'&&result.active&&!result.detour)focusEnabled('stage-next','stage-prev','stage-end');
-        if(focusedId==='stage-add'&&!result.active&&$('stage-add').disabled)focusEnabled('stage-find','stage-start');
-        if(focusedId==='stage-end'&&!result.active)focusEnabled('stage-start','stage-add','stage-find');
+        const currentFocus=document.activeElement;
+        if(action==='repair'&&(!currentFocus||currentFocus===document.body)){
+          const next=[...ordered.querySelectorAll('button')].find(b=>!b.disabled);
+          if(result.available===result.total)focusEnabled('stage-start','stage-add','stage-find');
+          else next?.focus();
+        }
+        // Move focus only if the old action still has it or was removed/disabled.
+        if(!currentFocus||currentFocus===document.body||currentFocus.id===focusedId){
+          if(focusedId==='stage-start'&&result.active)focusEnabled('stage-next','stage-end');
+          if(focusedId==='stage-return'&&result.active&&$('stage-return').hidden)focusEnabled('stage-next','stage-prev','stage-end');
+          if(focusedId==='stage-next'&&result.active)focusEnabled('stage-next','stage-prev','stage-end');
+          if(focusedId==='stage-prev'&&result.active)focusEnabled('stage-prev','stage-next','stage-end');
+          if(focusedId==='stage-add'&&!result.active)focusEnabled('stage-add','stage-find','stage-start');
+          if(focusedId==='stage-prune'&&!result.active)focusEnabled('stage-start','stage-add','stage-find');
+          if(focusedId==='stage-end'&&!result.active)focusEnabled('stage-start','stage-add','stage-find');
+        }
       }
       if(needsRefresh){needsRefresh=false;queueMicrotask(refreshStage);}
     }
-    if(action!=='state'&&document.querySelector?.('#refresh-movement-reason'))refreshMovementReason();
+
   }
   const refreshStage=()=>{if(busy){needsRefresh=true;return;}run('state');};
-  if(persistent){
+  {
     chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'&&Object.hasOwn(changes,'stage_'+w))refreshStage();});
     chrome.tabs?.onActivated?.addListener(info=>{if(info.windowId===w)refreshStage();});
     chrome.tabs?.onRemoved?.addListener((_id,info)=>{if(info.windowId===w&&!info.isWindowClosing)refreshStage();});
@@ -259,7 +293,7 @@ async function initStage(){
     chrome.tabs?.onDetached?.addListener((_id,info)=>{if(info.oldWindowId===w)refreshStage();});
     chrome.tabs?.onCreated?.addListener(tab=>{if(tab.windowId===w)refreshStage();});
   }
-  if(find)find.onclick=locateCurrent;
+  find.onclick=locateCurrent;
   const keyHint=$('stage-shortcut');
   if(keyHint&&chrome.commands?.getAll)chrome.commands.getAll().then(list=>{
     const next=list.find(cmd=>cmd.name==='stage-next')?.shortcut;
@@ -294,13 +328,16 @@ async function init(){
       openPanel.hidden=false;
       openPanel.onclick=()=>chrome.sidePanel.open({windowId:w.id}).catch(e=>{
         console.warn('TabOrbit Stage panel:',e?.message||String(e));
-        $('status').textContent='Could not open the side panel. Use Set up Stage or the Next shortcut.';
+        $('status').textContent='Could not open Stage. Try reopening TabOrbit from a normal browser window.';
       });
     }).catch(()=>{});
+  }else if(openPanel){
+    openPanel.hidden=false;
+    openPanel.disabled=true;
+    openPanel.textContent='Stage side panel unavailable';
   }
   saved=await chrome.storage.sync.get(defaults);
   render();
-  initStage().catch(()=>$('stage-status').textContent='Stage is unavailable.');
   initWindowRule().catch(e=>$('status').textContent=String(e));
   $('pause').onclick=()=>commit({paused:!saved.paused});
   $('timed-pause').onclick=changeTimedPause;
