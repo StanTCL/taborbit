@@ -1,4 +1,4 @@
-# TabOrbit v1.12.1 RC
+# TabOrbit v1.12.2 RC
 
 ## Install or upgrade
 

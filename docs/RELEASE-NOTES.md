@@ -1,3 +1,8 @@
+# 1.12.2 RC (private icon fix)
+
+- Restore the black-and-white Orbit icon from the preview, including its manually paused variant.
+- Open demo, saved demos, Last tab, and permissions are unchanged.
+
 # 1.12.1 RC (private pilot)
 
 - Rename Saved lessons, Save as lesson, and Open lesson to Saved demos, Save as demo, and Open demo.
