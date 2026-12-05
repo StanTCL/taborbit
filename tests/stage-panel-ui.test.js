@@ -40,6 +40,10 @@ const chrome={windows:{getCurrent:async()=>({id:10})},storage:{onChanged:on('sto
  tabs:{onActivated:on('activate')},runtime:{sendMessage:async m=>{
    requests.push(m);assert.equal(m.windowId,10);
    const rows=choices.filter(t=>t.id!==missing);
+   if(m.action==='idle-arm'||m.action==='idle-cancel'){
+     assert.equal(m.tabId,2);choices[1].idleArmed=m.action==='idle-arm';
+     return {ok:true,message:choices[1].idleArmed?'Sleep scheduled.':'Sleep cancelled.'};
+   }
    if(m.action==='stage-add'&&!queue.includes(selected))queue.push(selected);
    if(m.action==='stage-repair'){
      const [id,replacement]=m.tabs;
@@ -51,7 +55,7 @@ const chrome={windows:{getCurrent:async()=>({id:10})},storage:{onChanged:on('sto
    if(m.action==='stage-next'){cursor=queue.findIndex((id,i)=>i>cursor&&id!==missing);selected=queue[cursor];}
    if(m.action==='stage-return')selected=queue[cursor];
    if(m.action==='stage-end')active=false;
-   return {ok:true,choices:rows,currentTabId:selected,queue:queue.slice(),total:queue.length,
+   return {ok:true,choices:rows,idleSupported:true,currentTabId:selected,queue:queue.slice(),total:queue.length,
      active,step:active?cursor+1:0,available:queue.filter(id=>id!==missing).length,
      currentAvailable:active&&queue[cursor]!==missing,detour:active&&selected!==queue[cursor],
      canNext:active&&queue.slice(cursor+1).some(id=>id!==missing),canPrev:active&&cursor>0};
@@ -115,5 +119,17 @@ const activate=async id=>{selected=id;events.activate({windowId:10,tabId:id});aw
   assert.equal(selected,13);
   assert.match(by('next-preview').textContent,/No more open steps/);
   await by('end').onclick();assert.equal(by('setup').hidden,false);
+  choices[1].idleEligible=true;choices[2].discarded=true;
+  await activate(13);
+  const idleTools=elements.get('idle-tools');
+  const sleepButton=()=>by('tabs').querySelectorAll('[data-stage-key]').find(b=>b.dataset.stageKey==='idle-2');
+  assert.equal(sleepButton(),undefined,'sleep controls are collapsed by default');
+  assert.ok(by('tabs').children[2].children[0].children.some(n=>n.textContent==='Sleeping'));
+  idleTools.open=true;idleTools.ontoggle();
+  assert.equal(sleepButton().textContent,'Sleep after 1 hour');
+  await sleepButton().onclick();await turn();
+  assert.equal(sleepButton().textContent,'Cancel sleep');
+  await sleepButton().onclick();await turn();
+  assert.equal(sleepButton().textContent,'Sleep after 1 hour');
   console.log('Stage panel: locate, explicit scroll, queue feedback, start cue, presenter and detour state.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

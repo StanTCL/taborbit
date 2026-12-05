@@ -38,6 +38,8 @@
 <p class="notice">Drag or use the arrows to reorder.</p>
 <div class="row"><button id="stage-clear" type="button" disabled>Clear queue</button><button id="stage-prune" type="button" hidden disabled>Remove unavailable steps</button></div>
 <div class="stage-open-heading"><h3 id="stage-tabs-label">Open tabs in this window</h3><button id="stage-find" type="button" aria-controls="stage-tabs" disabled>Find current tab</button></div>
+<details id="idle-tools" hidden><summary>Idle-tab sleep</summary>
+<p id="idle-warning">Schedule only tabs you can safely reload. Unsaved edits or ongoing work may be lost. The timer is cancelled when you revisit or navigate the tab.</p></details>
 <ul id="stage-tabs" class="stageList" aria-labelledby="stage-tabs-label"></ul>
 <button id="stage-titles" type="button" hidden>Show tab titles</button>
 <small id="stage-titles-help" hidden>Optional Chrome permission. TabOrbit only displays titles here; it doesn’t save them or use URLs.</small>

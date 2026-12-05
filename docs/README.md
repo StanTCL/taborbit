@@ -1,10 +1,10 @@
-# TabOrbit v1.12.2 RC
+# TabOrbit v1.13.0 RC
 
 ## Install or upgrade
 
 - **New unpacked install:** Verify the ZIP's SHA-256, extract the ZIP, and open your browser's Extensions page. Enable Developer mode, choose **Load unpacked**, and select the folder containing `manifest.json`.
 - **Existing unpacked install:** Keep a copy of your previous ZIP. Replace the files in the existing extension folder and reload its existing entry on the Extensions page. Do not uninstall first or move the folder if you want to retain the existing extension identity and preferences.
-- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. The new side-panel permission lets Stage stay open while tabs change; the settings format is unchanged.
+- **Rollback:** Restore the previous files to that same folder and reload the same entry. Existing preferences are not migrated or reset. The settings format is unchanged.
 - This ZIP is not a store installer. See [release notes](RELEASE-NOTES.md) for what was and was not checked.
 
 ## Quick start
@@ -40,6 +40,10 @@ Use **Last tab** to toggle between the two tabs you last used in this window wit
 Use Undo in the popup or **Alt+Shift+U**. It can reverse a whole Strict Recency rearrangement and remembers up to eight recent actions in the current window, for up to 10 minutes while the worker is alive. A changed tab order or group boundary can make an old action unsafe to undo.
 
 Open **This window → Why did this tab move?** in the popup to see why the current tab did or didn’t move. **Check again** refreshes it, and **No recent decision** means TabOrbit has no reliable reason for this tab.
+
+## Put one idle tab to sleep
+
+In the Stage side panel, open **Idle-tab sleep** above the tab list and select **Sleep after 1 hour** on an eligible background tab. You can **Cancel sleep** until it runs. Using or navigating the tab cancels the request; closing the browser clears session timers. A **Sleeping** tab stays in the strip and reloads on selection. Only schedule tabs you can safely reload: unsaved changes may be lost. TabOrbit skips Stage queues, active Stage windows and saved-demo review windows; Chrome’s own Memory Saver is separate.
 
 ## Run a demo with Stage
 

@@ -157,6 +157,6 @@ function fixture(){
   assert.equal(messages[1].rule,'smart');
   assert.equal(buttons['window-rule'].value,'smart');
   assert.deepEqual(syncWrites,[]);
-  assert.deepEqual(JSON.parse(fs.readFileSync('manifest.json','utf8')).permissions,['storage','sidePanel']);
+  assert.deepEqual(JSON.parse(fs.readFileSync('manifest.json','utf8')).permissions,['storage','sidePanel','alarms']);
   console.log('Window rules: inheritance, isolation, session lifecycle, untouched mode, safeguards, and popup passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

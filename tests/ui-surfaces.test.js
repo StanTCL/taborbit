@@ -45,7 +45,7 @@ assert.doesNotMatch(popup,/Set up Stage/);
 assert.equal(new Set(ids(panel)).size,ids(panel).length);
 assert.match(popup,/id="open-stage-panel"/);
 assert.match(read('.github/workflows/private-test-package.yml'),/"stage-panel\.html"/);
-assert.deepEqual(manifest.permissions,['storage','sidePanel']);
+assert.deepEqual(manifest.permissions,['storage','sidePanel','alarms']);
 assert.deepEqual(manifest.optional_permissions,['tabs']);
 assert.match(read('.github/workflows/private-test-package.yml'),/"ui\.css"/);
 console.log('UI surfaces: all actions and settings reachable; black-and-white layout and access fallbacks packaged.');

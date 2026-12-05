@@ -251,7 +251,7 @@ function fixture(){
   const html=fs.readFileSync('stage-panel.html','utf8');
   for(const id of ['stage-controls','stage-add','stage-start','stage-next','stage-return','stage-prev','stage-end','stage-clear'])assert.ok(html.includes('id="'+id+'"'));
   const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
-  assert.deepEqual(manifest.permissions,['storage','sidePanel']);
+  assert.deepEqual(manifest.permissions,['storage','sidePanel','alarms']);
   assert.deepEqual(manifest.optional_permissions,['tabs']);
   const toolbar=fs.readFileSync('popup.html','utf8');
   assert.ok(toolbar.indexOf('id="new"')<toolbar.indexOf('id="open-stage-panel"'));
