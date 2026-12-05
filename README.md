@@ -2,11 +2,17 @@
 
 TabOrbit is a Chromium extension that keeps recently used tabs near the centre, left, or right of the tab strip. It reacts to tab events rather than continuously polling the browser.
 
-**Current branch: v1.12.2 RC.** Private release candidate, not a public store release.
+**Current branch: v1.13.0 RC.** Private release candidate, not a public store release.
 
 ## Features
 
 This is the full feature list for the private release candidate.
+
+### Idle-tab sleep
+- A **Sleeping** label marks tabs already unloaded by Chrome. They remain in the same position and reload when selected.
+- Expand **Idle-tab sleep** beside Open tabs and choose **Sleep after 1 hour** for an individual background tab. Nothing is scheduled by default. Revisit, navigate, or cancel the tab to clear its timer.
+- Use only on pages you can safely reload. A reload can lose unsaved edits or other work. TabOrbit skips active, pinned, grouped, audible, loading or browser-protected tabs. TabOrbit does not idle-discard in an active Stage or demo review, or discard tabs in the Stage queue. This does not override Chrome’s own Memory Saver.
+- Pending requests are browser-session only and contain tab IDs and deadlines, not URLs or page contents. The native `alarms` permission schedules the requested idle check without continuous polling.
 
 ### Tab arrangement
 
@@ -73,7 +79,7 @@ When TabOrbit is paused or the tab, target, or event order is unclear, the brows
 - **Full Settings:** Includes precise duration, presets, cluster size, grouped-tab handling, new-tab placement, delay bypass, after-close focus, manual protection, cooldown, and **Reset defaults**. The sliders preview changes as you drag; preferences are saved when you commit a change.
 - **Settings backup:** Export or restore your preferences with a local JSON file. Backups do not contain tabs, URLs, or browsing history. Review the backup before selecting **Restore settings**.
 - **Browser-managed settings:** Popup and Settings share preferences through the browser’s extension settings storage.
-- **Minimal data and permissions:** The extension uses `storage` for settings and `sidePanel` for the persistent Stage controls. The side-panel permission does not give TabOrbit access to websites. Stage has an optional browser permission for displaying tab titles. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
+- **Minimal data and permissions:** The extension uses `storage` for settings and `sidePanel` for the persistent Stage controls, plus `alarms` for scheduled idle checks. The side-panel permission does not give TabOrbit access to websites. Stage has an optional browser permission for displaying tab titles. It reacts to browser events rather than polling continuously. Placement uses tab IDs and relationships, not page titles or URLs. It has no analytics, telemetry, or persistent browsing activity log.
 - **Short-lived focus state:** Adaptive and Strict use browser-session recency. Smart Focus keeps up to 128 scored tabs per window in browser-session storage. It survives a worker restart in the same browser session and clears when the window closes.
 
 ### Stage: present from open tabs

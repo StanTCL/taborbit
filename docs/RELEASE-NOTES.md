@@ -1,3 +1,8 @@
+# 1.13.0 RC (private candidate)
+
+- Mark tabs Chrome already unloaded as Sleeping. Schedule optional one-hour sleep per eligible background tab from the side panel.
+- Keep Stage, queued demo tabs and unsafe tab states out of TabOrbit’s discard path. No blanket rule or new website access. The new `alarms` permission only schedules explicitly armed tabs.
+
 # 1.12.2 RC (private icon fix)
 
 - Restore the black-and-white Orbit icon from the preview, including its manually paused variant.

@@ -96,7 +96,7 @@ async function initStage(){
   const pick=$('stage-tabs'), ordered=$('stage-queue'), titles=$('stage-titles');
   const actions=['add','start','prev','next','return','end','clear','prune'];
   const permission={permissions:['tabs']};
-  const find=$('stage-find');
+  const find=$('stage-find'), idleTools=$('idle-tools');
   let result,busy=false,needsRefresh=false,titleAccess=false,dragged=null;
   let locateOnOpen=true,currentRow=null;
   let lessonsBusy=false,lessons=[],draftRows=[],openedWindow=null;
@@ -283,6 +283,7 @@ async function initStage(){
     titles.disabled=busy;
     titles.textContent=titleAccess?'Hide tab titles':'Show tab titles';
     $('stage-titles-help').hidden=titles.hidden||titleAccess;
+    if(idleTools)idleTools.hidden=!result.idleSupported;
     for(const tab of result.choices){
       const row=node('li',''), label=node('label',''), check=node('input','');
       check.type='checkbox';
@@ -298,7 +299,28 @@ async function initStage(){
         badge.classList.add('stage-current-badge');
         label.append(badge);
       }
-      row.append(label);pick.append(row);
+      if(tab.discarded){
+        const badge=node('span','Sleeping');badge.classList.add('stage-current-badge');
+        badge.title='This tab reloads when opened.';label.append(badge);
+      }
+      row.append(label);
+      if(idleTools&&(tab.idleArmed||(idleTools.open&&tab.idleEligible))){
+        const sleep=node('button',tab.idleArmed?'Cancel sleep':'Sleep after 1 hour');
+        sleep.type='button';sleep.dataset.stageKey=key('idle',tab.id);
+        sleep.setAttribute('aria-label',sleep.textContent+': '+labelFor(tab));
+        sleep.setAttribute('aria-describedby','idle-warning');
+        sleep.onclick=async()=>{
+          if(busy)return;
+          busy=true;sleep.disabled=true;
+          try{
+            const response=await chrome.runtime.sendMessage({action:tab.idleArmed?'idle-cancel':'idle-arm',windowId:w,tabId:tab.id});
+            status.textContent=response?.error||response?.message||'Sleep control did not respond.';
+          }catch{status.textContent='Could not update idle-tab sleep.';}
+          finally{busy=false;needsRefresh=false;refreshStage();}
+        };
+        const line=node('div','');line.classList.add('stage-idle-action');line.append(sleep);row.append(line);
+      }
+      pick.append(row);
       check.onchange=()=>{
         if(busy){check.checked=result.queue.includes(tab.id);return;}
         return run('set-queue',check.checked?[...liveQueue,tab.id]:liveQueue.filter(id=>id!==tab.id));
@@ -327,6 +349,9 @@ async function initStage(){
       const row=node('li',''), line=node('div','');
       line.classList.add('stage-list-line','stage-queue-line');
       line.append(titleNode(format(id)));
+      if(byId.get(id)?.discarded){
+        const badge=node('span','Sleeping');badge.classList.add('stage-current-badge');badge.title='This tab reloads when opened.';line.append(badge);
+      }
       row.append(line);
       row.draggable=!busy;
       const reorder=target=>{
@@ -406,10 +431,11 @@ async function initStage(){
   const refreshStage=()=>{if(busy){needsRefresh=true;return;}run('state');};
   {
     chrome.storage.onChanged.addListener((changes,area)=>{
-      if(area==='session'&&(Object.hasOwn(changes,'stage_'+w)||Object.hasOwn(changes,'lesson_review_'+w)))refreshStage();
+      if(area==='session'&&(Object.hasOwn(changes,'stage_'+w)||Object.hasOwn(changes,'lesson_review_'+w)||Object.hasOwn(changes,'idleTabArmsV1')))refreshStage();
     });
     chrome.windows.onFocusChanged?.addListener(id=>{if(id===w&&result?.lesson)refreshStage();});
-    chrome.tabs?.onUpdated?.addListener((_id,change,tab)=>{if(result?.lesson&&tab.windowId===w&&change.status)refreshStage();});
+    chrome.tabs?.onUpdated?.addListener((_id,change,tab)=>{if(tab.windowId===w&&(change.discarded!==undefined||(result?.lesson&&change.status)||
+       (idleTools?.open&&['status','pinned','audible','autoDiscardable','groupId','frozen'].some(k=>Object.hasOwn(change,k)))))refreshStage();});
     chrome.tabs?.onActivated?.addListener(info=>{if(info.windowId===w)refreshStage();});
     chrome.tabs?.onRemoved?.addListener((_id,info)=>{if(info.windowId===w&&!info.isWindowClosing)refreshStage();});
     chrome.tabs?.onMoved?.addListener((_id,info)=>{if(info.windowId===w)refreshStage();});
@@ -417,6 +443,7 @@ async function initStage(){
     chrome.tabs?.onDetached?.addListener((_id,info)=>{if(info.oldWindowId===w)refreshStage();});
     chrome.tabs?.onCreated?.addListener(tab=>{if(tab.windowId===w)refreshStage();});
   }
+  if(idleTools)idleTools.ontoggle=()=>{if(result&&!busy)renderStage();};
   find.onclick=()=>{
     if(!currentRow)return;
     pick.scrollIntoView({block:'nearest',inline:'nearest'});

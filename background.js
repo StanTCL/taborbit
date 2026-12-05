@@ -309,13 +309,17 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
       if(!Number.isInteger(w)||(expectedWindow!==undefined&&expectedWindow!==w)||!await isBoundWindow(w,bound))
         return {ok:false,error:'Open Stage in the window you want to present.'};
       const [state,rows]=await Promise.all([readStage(w),chrome.tabs.query({windowId:w})]);
+      const arms=idleSupport()&&includeChoices?await idleArms():[];
+      const canArm=idleSupport()&&includeChoices&&!state.active&&await sleepContext(null,w);
       const choices=rows.filter(t=>t.windowId===w&&Number.isInteger(t.id)&&t.id>=0).sort((a,b)=>a.index-b.index)
-        .map(t=>({id:t.id,index:t.index,title:includeChoices&&showTitles&&typeof t.title==='string'?t.title.trim().replace(/\s+/g,' ').slice(0,4096):''}));
+        .map(t=>({id:t.id,index:t.index,discarded:t.discarded===true,
+          idleArmed:arms.some(a=>a.id===t.id&&a.w===w),
+          idleEligible:canArm&&!state.tabs.includes(t.id)&&eligibleForSleep(t,w),title:includeChoices&&showTitles&&typeof t.title==='string'?t.title.trim().replace(/\s+/g,' ').slice(0,4096):''}));
       const live=new Set(choices.map(t=>t.id));
       // Normal Stage uses IDs only. URL comparison is confined to explicitly reopened demos.
       const lesson=includeChoices?await checkLessonWindow(w,state.tabs,rows):null;
       const activeId=rows.find(t=>t.windowId===w&&t.active&&live.has(t.id))?.id??(live.has(origin.id)?origin.id:null);
-      const describe=(s,currentTabId=activeId)=>({...stageSummary(s,live),queue:s.tabs.slice(),choices,currentTabId,lesson,detour:s.active&&currentTabId!==s.cursor});
+      const describe=(s,currentTabId=activeId)=>({...stageSummary(s,live),queue:s.tabs.slice(),choices,currentTabId,lesson,idleSupported:idleSupport(),detour:s.active&&currentTabId!==s.cursor});
       const say=(s,message,currentTabId)=>({ok:true,...describe(s,currentTabId),message});
       const fail=error=>({ok:false,...describe(state),error});
       const save=async(next,message,currentTabId)=>{
@@ -720,6 +724,7 @@ async function createCentred(){
 }
 // Ignore activations in background windows (e.g. scripted tab creation).
 chrome.tabs.onActivated.addListener(({tabId,windowId})=>{
+  cancelScheduledSleep(tabId);
   enqueue(()=>rememberLastTab(windowId,tabId));
   noteCloseActivation(tabId,windowId);
   if(focusOnlyVisit(windowId,tabId)){
@@ -739,21 +744,116 @@ async function current(){
   }catch{}
 }
 chrome.windows.onFocusChanged.addListener(w=>{closePlans.clear();if(w===chrome.windows.WINDOW_ID_NONE)cancel();else current();});
-chrome.windows.onRemoved.addListener(w=>{closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);lastFocusOnly.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w,windowRuleKey(w),stageKey(w),lastTabKey(w),lessonWindowKey(w)]));});
+chrome.windows.onRemoved.addListener(w=>{cancelScheduledSleep(undefined,w);closePlans.delete(w);closeVisits.delete(w);undoByWindow.delete(w);lastFocusOnly.delete(w);enqueue(()=>chrome.storage.session.remove(['recent_'+w,'focus_'+w,windowRuleKey(w),stageKey(w),lastTabKey(w),lessonWindowKey(w)]));});
 chrome.tabs.onMoved?.addListener((id,info)=>{const e=expected.get(id);expected.delete(id);if(e&&e.index===info.toIndex&&e.until>=Date.now())return;bounded(manual,id,Date.now()+30000);undoByWindow.delete(info.windowId);cancel();});
-chrome.tabs.onRemoved.addListener((id,info)=>{noteCloseRemoval(id,info);fresh.delete(id);directIds.delete(id);manual.delete(id);lastMove.delete(id);expected.delete(id); /* stale IDs are pruned on next visit */});
+chrome.tabs.onRemoved.addListener((id,info)=>{cancelScheduledSleep(id);noteCloseRemoval(id,info);fresh.delete(id);directIds.delete(id);manual.delete(id);lastMove.delete(id);expected.delete(id); /* stale IDs are pruned on next visit */});
+const idleArmsKey='idleTabArmsV1', idleAlarm='taborbit-idle-tabs-v1';
+const idleDelay=60*60*1000, idleLimit=32;
+let idleEpoch=0;
+const idleSupport=()=>typeof chrome.alarms?.create==='function'&&typeof chrome.tabs.discard==='function';
+async function idleArms(){
+  const data=(await chrome.storage.session.get?.(idleArmsKey))?.[idleArmsKey];
+  return Array.isArray(data)?data.filter(a=>Number.isSafeInteger(a?.id)&&a.id>=0&&Number.isSafeInteger(a.w)&&a.w>=0&&Number.isSafeInteger(a.when)).slice(0,idleLimit):[];
+}
+async function scheduleIdle(arms){
+  if(!idleSupport())return;
+  if(arms.length)await chrome.alarms.create(idleAlarm,{when:Math.max(Date.now()+100,Math.min(...arms.map(a=>a.when)))});
+  else await chrome.alarms.clear(idleAlarm);
+}
+async function updateIdle(arms){
+  await chrome.storage.session.set({[idleArmsKey]:arms});
+  await scheduleIdle(arms);
+}
+function eligibleForSleep(tab,w){
+  return Boolean(tab && tab.windowId===w && tab.active===false && tab.pinned===false &&
+    tab.audible===false && tab.incognito===false && tab.groupId===-1 &&
+    tab.status==='complete' && tab.autoDiscardable===true && tab.discarded===false &&
+    tab.frozen!==true);
+}
+async function sleepContext(tab,w){
+  const [state,review,window,s,deadline]=await Promise.all([
+    readStage(w),readLessonWindow(w),chrome.windows.get(w),settings(),timedPauseDeadline(),
+  ]);
+  return window?.type==='normal'&&!s.paused&&!isTimedPause(deadline)&&
+    !review&&!state.active&&!state.tabs.includes(tab);
+}
+function idleAction(msg,fromToolbar){
+  return enqueue(async()=>{
+    const id=msg.tabId,w=msg.windowId;
+    const fail=error=>({ok:false,error});
+    if(!idleSupport()||!fromToolbar||!Number.isSafeInteger(id)||id<0||
+      !Number.isSafeInteger(w)||w<0||!await isBoundWindow(w,true))
+      return fail('Open TabOrbit’s side panel in the tab’s window.');
+    const arms=await idleArms();
+    if(msg.action==='idle-cancel'){
+      if(arms.some(a=>a.id===id&&a.w===w))await updateIdle(arms.filter(a=>a.id!==id||a.w!==w));
+      return {ok:true,message:'Scheduled sleep cancelled.'};
+    }
+    if(arms.some(a=>a.id===id&&a.w===w))return {ok:true,message:'Sleep is already scheduled for this tab.'};
+    if(arms.length>=idleLimit)return fail('Up to 32 tabs can be scheduled at once.');
+    const revision=idleEpoch;
+    const allowed=await sleepContext(id,w);
+    const tab=await chrome.tabs.get(id).catch(()=>null);
+    if(!allowed||!eligibleForSleep(tab,w)||revision!==idleEpoch)
+      return fail('That tab is not eligible to sleep now.');
+    const next=[...arms,{id,w,when:Date.now()+idleDelay}];
+    // Schedule first so a failed alarm never leaves a misleading armed state.
+    await scheduleIdle(next);
+    await chrome.storage.session.set({[idleArmsKey]:next});
+    return {ok:true,message:'This tab can sleep in one hour if it stays idle.'};
+  });
+}
+function cancelScheduledSleep(id,w){
+  if(!idleSupport())return;
+  idleEpoch++;
+  enqueue(async()=>{
+    const arms=await idleArms();
+    const next=arms.filter(a=>id!==undefined?a.id!==id:a.w!==w);
+    if(next.length!==arms.length)await updateIdle(next);
+  });
+}
+chrome.tabs.onDetached?.addListener(id=>cancelScheduledSleep(id));
+chrome.tabs.onReplaced?.addListener((added,removed)=>cancelScheduledSleep(removed));
+chrome.tabs.onUpdated?.addListener((id,change)=>{
+  if(change.status==='loading'||change.url!==undefined||change.discarded===true||
+    change.pinned===true||change.audible===true||change.autoDiscardable===false||
+    change.frozen===true||change.groupId!==undefined)cancelScheduledSleep(id);
+});
+async function runIdle(){
+  const arms=await idleArms();
+  const cutoff=Date.now(), pending=arms.filter(a=>a.when>cutoff);
+  // Consume every due request once, including requests that no longer qualify.
+  if(pending.length!==arms.length)await updateIdle(pending);
+  else await scheduleIdle(pending);
+  for(const a of arms.filter(a=>a.when<=cutoff)){
+    const revision=idleEpoch;
+    try{
+      if(!await sleepContext(a.id,a.w))continue;
+      const tab=await chrome.tabs.get(a.id);
+      if(revision!==idleEpoch||!eligibleForSleep(tab,a.w)||
+        (typeof tab.lastAccessed==='number'&&tab.lastAccessed>a.when-idleDelay))continue;
+      await chrome.tabs.discard(a.id);
+    }catch(error){report(error);}
+  }
+}
+chrome.alarms?.onAlarm?.addListener(alarm=>{
+  if(alarm?.name===idleAlarm&&idleSupport())enqueue(runIdle);
+});
+if(idleSupport())enqueue(async()=>scheduleIdle(await idleArms()));
+
 const ICON_ON={16:"icons/icon16.png",32:"icons/icon32.png"},ICON_PAUSED={16:"icons/icon16-paused.png",32:"icons/icon32-paused.png"};
 async function badge(){const s=await settings();await chrome.action.setBadgeText({text:s.paused?'OFF':''});if(chrome.action.setIcon)await chrome.action.setIcon({path:s.paused?ICON_PAUSED:ICON_ON}).catch(report);await chrome.action.setBadgeBackgroundColor({color:'#777777'});await chrome.action.setTitle({title:'TabOrbit: '+(s.paused?'paused (open controls)':s.mode+' (open controls)')});}
 async function toggle(){const s=await settings();await chrome.storage.sync.set({paused:!s.paused});}
 chrome.action.onClicked.addListener(()=>toggle().catch(report));
 chrome.commands.onCommand.addListener(c=>{if(c==='toggle-pause')toggle().catch(report);if(c==='new-centred-tab'){cancel();enqueue(createCentred);}if(c==='undo-move')undo().catch(report);if(c==='back-to-last-tab')backToLastTab().catch(report);if(c==='stage-next'||c==='stage-return')stageAction(c).catch(report);});
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'&&Object.hasOwn(changes,timedPauseKey)){cancel();closePlans.clear();return;}if(area==='sync'&&changes.closeFocus){closeSettingsEpoch++;setCloseMode(changes.closeFocus.newValue);}if(area==='sync'&&Object.keys(changes).some(k=>k in DEFAULTS)){badge().catch(report);current();}});
+chrome.storage.onChanged.addListener((changes,area)=>{if((area==='session'&&Object.hasOwn(changes,timedPauseKey))||(area==='sync'&&Object.hasOwn(changes,'paused')))idleEpoch++;if(area==='session'&&Object.hasOwn(changes,timedPauseKey)){cancel();closePlans.clear();return;}if(area==='sync'&&changes.closeFocus){closeSettingsEpoch++;setCloseMode(changes.closeFocus.newValue);}if(area==='sync'&&Object.keys(changes).some(k=>k in DEFAULTS)){badge().catch(report);current();}});
 chrome.runtime.onInstalled.addListener(()=>{badge().catch(report);current();});
 chrome.runtime.onStartup.addListener(()=>{startupUntil=Date.now()+10000;cancel();badge().catch(report);});
 chrome.runtime.onMessage?.addListener((msg,sender,respond)=>{
   if(sender.id!==chrome.runtime.id)return;
   const position=msg?.position,fromToolbar=isToolbarPopup(sender);
-  const task=LESSON_ACTIONS.has(msg?.action)?()=>lessonMessage(msg,sender):
+  const task=['idle-arm','idle-cancel'].includes(msg?.action)?()=>idleAction(msg,fromToolbar):
+    LESSON_ACTIONS.has(msg?.action)?()=>lessonMessage(msg,sender):
     STAGE_ACTIONS.has(msg?.action)?()=>stageAction(msg.action,msg.windowId,msg.tabs,true,fromToolbar,msg.showTitles!==false):
     msg?.action==='movement-reason'?describeCurrentMovement:
     msg?.action==='undo'?undo:
