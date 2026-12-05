@@ -1,3 +1,9 @@
+# 1.10.2 RC (private candidate)
+
+- Open Stage and New centred tab are side by side in Quick actions. Manual and timed pause are grouped separately.
+- Add this tab and Start Stage sit together at the top of setup. Find current tab is next to the tab list and reveals the list if it is out of view.
+- No new permissions, settings, or public release.
+
 # 1.10.1 RC (private candidate)
 
 - Stage’s current, queued, and upcoming tab labels fit on one line and show the full label on hover. List controls and navigation keep their position with long titles.

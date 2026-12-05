@@ -307,7 +307,11 @@ async function initStage(){
     chrome.tabs?.onDetached?.addListener((_id,info)=>{if(info.oldWindowId===w)refreshStage();});
     chrome.tabs?.onCreated?.addListener(tab=>{if(tab.windowId===w)refreshStage();});
   }
-  find.onclick=locateCurrent;
+  find.onclick=()=>{
+    if(!currentRow)return;
+    pick.scrollIntoView({block:'nearest',inline:'nearest'});
+    locateCurrent();
+  };
   const keyHint=$('stage-shortcut');
   if(keyHint&&chrome.commands?.getAll)chrome.commands.getAll().then(list=>{
     const next=list.find(cmd=>cmd.name==='stage-next')?.shortcut;
@@ -338,16 +342,17 @@ async function init(){
   const openPanel=$('open-stage-panel');
   if(openPanel&&chrome.sidePanel?.open&&chrome.windows?.getCurrent){
     chrome.windows.getCurrent().then(w=>{
-      if(!Number.isInteger(w?.id)||w.id<0)return;
-      openPanel.hidden=false;
+      if(!Number.isInteger(w?.id)||w.id<0){
+        openPanel.textContent='Stage unavailable in this window';
+        return;
+      }
+      openPanel.disabled=false;
       openPanel.onclick=()=>chrome.sidePanel.open({windowId:w.id}).catch(e=>{
         console.warn('TabOrbit Stage panel:',e?.message||String(e));
         $('status').textContent='Could not open Stage. Try reopening TabOrbit from a normal browser window.';
       });
-    }).catch(()=>{});
+    }).catch(()=>{openPanel.textContent='Stage unavailable in this window';});
   }else if(openPanel){
-    openPanel.hidden=false;
-    openPanel.disabled=true;
     openPanel.textContent='Stage side panel unavailable';
   }
   saved=await chrome.storage.sync.get(defaults);

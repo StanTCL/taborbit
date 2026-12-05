@@ -53,3 +53,8 @@ console.log('UI surfaces: all actions and settings reachable; black-and-white la
 assert.match(css,/\.stage-panel \.stage-title\s*\{[^}]*overflow:hidden;[^}]*text-overflow:ellipsis;[^}]*white-space:nowrap;/);
 assert.match(panel,/class="row stage-navigation"[\s\S]*id="stage-end"[\s\S]*class="stage-detour-actions"[\s\S]*id="stage-return"/,
  'Detour-only UI must come after the stable navigation rows');
+
+assert.match(popup,/class="launch-row"[\s\S]*id="new"[\s\S]*id="open-stage-panel"[\s\S]*class="pause-row"/,
+ 'New tab and Stage belong in the same quick action row');
+assert.ok(panel.indexOf('id="stage-start"')<panel.indexOf('id="stage-queue"'),'Start stays above the scrolling queue');
+assert.match(panel,/id="stage-find"[^>]*aria-controls="stage-tabs"/);
