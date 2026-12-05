@@ -1,4 +1,4 @@
-# TabOrbit v1.10.2 RC
+# TabOrbit v1.11.0 RC
 
 ## Install or upgrade
 
@@ -34,6 +34,8 @@ Use **This window → Arrangement for this window** in the popup to override the
 **Pause for 15 minutes** pauses automatic behaviour across windows. The popup shows the expiry and offers **End timed pause**. Automation resumes on the next eligible event after expiry unless manual pause remains on. The timer survives a worker restart but ends when the browser restarts.
 
 ## Undo a move or see why nothing moved
+
+Use **Last tab** to toggle between the two tabs you last used in this window without moving them. Assign **Back to last tab** in Chrome’s extension shortcuts if you want a key. It does not reset Stage.
 
 Use Undo in the popup or **Alt+Shift+U**. It can reverse a whole Strict Recency rearrangement and remembers up to eight recent actions in the current window, for up to 10 minutes while the worker is alive. A changed tab order or group boundary can make an old action unsafe to undo.
 
