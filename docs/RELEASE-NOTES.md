@@ -1,3 +1,10 @@
+# 1.9.0 RC (private candidate)
+
+- Stage highlights and reveals the current tab when you open the side panel. Use Find current tab to locate it again without changing the active tab or interrupting list editing.
+- Add this tab appends to the queue and shows its step if already added. The start cue shows the first tab and explains how to recover when it closes or moves.
+- The dedicated Stage section no longer collapses. During a presentation, it shows progress and the next open step, and only shows Back to Demo when you go off-script. The toolbar disclosure is unchanged.
+- No permission changes. This candidate uses browser-free regression and package checks.
+
 # 1.8.0 RC (private candidate)
 
 - Open Stage side panel once to keep setup and presenter controls available across tab changes. Next, Previous, Back to Demo and End Stage stay within reach.

@@ -159,12 +159,13 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
         .map(t=>({id:t.id,index:t.index,title:includeChoices&&typeof t.title==='string'?t.title.trim().slice(0,160):''}));
       const live=new Set(choices.map(t=>t.id));
       // The browser only supplies titles when it allows access. Never read URLs or persist labels.
-      const describe=s=>({...stageSummary(s,live),queue:s.tabs.slice(),choices,detour:s.active&&origin.id!==s.cursor});
-      const say=(s,message)=>({ok:true,...describe(s),message});
+      const activeId=rows.find(t=>t.windowId===w&&t.active&&live.has(t.id))?.id??(live.has(origin.id)?origin.id:null);
+      const describe=(s,currentTabId=activeId)=>({...stageSummary(s,live),queue:s.tabs.slice(),choices,currentTabId,detour:s.active&&currentTabId!==s.cursor});
+      const say=(s,message,currentTabId)=>({ok:true,...describe(s,currentTabId),message});
       const fail=error=>({ok:false,...describe(state),error});
-      const save=async(next,message)=>{
+      const save=async(next,message,currentTabId)=>{
         await chrome.storage.session.set({[stageKey(w)]:next});
-        return say(next,message);
+        return say(next,message,currentTabId);
       };
       if(action==='stage-state')return say(state);
       if(action==='stage-set-queue'){
@@ -177,10 +178,11 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
       if(action==='stage-add'){
         if(state.active)return fail('End Stage before editing the queue.');
         const tabs=state.tabs.filter(id=>live.has(id));
-        if(!live.has(origin.id))return fail('The current tab is no longer available.');
-        if(tabs.includes(origin.id))return say({...state,tabs},'This tab is already queued.');
+        if(tabs.length!==state.tabs.length)return fail('Remove unavailable steps and review the queue before adding a tab.');
+        if(activeId!==origin.id||!live.has(activeId))return fail('The current tab changed. Try adding it again.');
+        if(tabs.includes(activeId))return say(state,'This tab is already queued.');
         if(tabs.length>=STAGE_LIMIT)return fail('Stage supports up to 32 tabs.');
-        return save({tabs:[...tabs,origin.id],cursor:null,active:false},'Added the current tab.');
+        return save({tabs:[...tabs,activeId],cursor:null,active:false},'Added the current tab.');
       }
       if(action==='stage-clear'){
         if(state.active)return fail('End Stage before clearing the queue.');
@@ -237,8 +239,8 @@ function stageAction(action,expectedWindow,requestedTabs,includeChoices=false,fr
         if(action==='stage-start')await chrome.storage.session.set({[stageKey(w)]:state});
         return fail('The demo tab is no longer available.');
       }
-      if(action==='stage-start')return say(next,'Stage started.');
-      return save(next,action==='stage-return'?'Back to your demo.':'Demo step selected.');
+      if(action==='stage-start')return say(next,'Stage started.',next.cursor);
+      return save(next,action==='stage-return'?'Back to your demo.':'Demo step selected.',next.cursor);
     }catch{
       return {ok:false,error:'Stage could not read this browser window. Try again.'};
     }
