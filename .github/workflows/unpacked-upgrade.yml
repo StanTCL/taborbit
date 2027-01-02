@@ -1,0 +1,117 @@
+name: TabOrbit unpacked upgrade check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taborbit-upgrade-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  chromium-upgrade:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.number == 2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f70b774af1979adbf2ef086479b2772b2dee0f6f
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify installation identity and saved settings across upgrade
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from urllib.parse import urlsplit
+          import json
+          import shutil
+
+          from playwright.sync_api import sync_playwright, expect
+
+          baseline = Path("baseline").resolve()
+          candidate = Path("candidate").resolve()
+          prefs = {
+              "mode": "left",
+              "delaySeconds": 7.5,
+              "deadZone": 4,
+              "skipGrouped": True,
+              "newPlacement": "smart",
+              "paused": True,
+          }
+
+          def manifest(root):
+              return json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+
+          def install_files(src, dest):
+              for name in ("manifest.json", "background.js", "order.js", "options.html",
+                           "options.js", "popup.html", "popup.js"):
+                  shutil.copy2(src / name, dest / name)
+              shutil.copytree(src / "icons", dest / "icons", dirs_exist_ok=True)
+
+          def launch(browser, profile, extension_dir):
+              ctx = browser.launch_persistent_context(
+                  profile, channel="chromium", headless=True,
+                  args=[f"--disable-extensions-except={extension_dir}", f"--load-extension={extension_dir}"],
+              )
+              workers = [{"url": sw.url, "worker": sw} for sw in ctx.service_workers
+                         if sw.url.startswith("chrome-extension://") and sw.url.endswith("/background.js")]
+              if workers:
+                  return ctx, workers[0]["worker"]
+              return ctx, ctx.wait_for_event(
+                  "serviceworker",
+                  predicate=lambda sw: sw.url.startswith("chrome-extension://") and sw.url.endswith("/background.js"),
+                  timeout=15000,
+              )
+
+          old = manifest(baseline)["version"]
+          new = manifest(candidate)["version"]
+          as_tuple = lambda v: tuple(int(part) for part in v.split("."))
+          assert old == "0.9.0" and as_tuple(new) > as_tuple(old), (old, new)
+
+          with TemporaryDirectory() as temp, sync_playwright() as p:
+              profile = str(Path(temp) / "profile")
+              installed = Path(temp) / "tab-orbit"
+              installed.mkdir()
+              install_files(baseline, installed)
+              first, worker = launch(p.chromium, profile, installed)
+              try:
+                  addon_id = urlsplit(worker.url).netloc
+                  assert worker.evaluate("chrome.runtime.getManifest().version") == old
+                  worker.evaluate("prefs => chrome.storage.sync.set(prefs)", prefs)
+                  assert worker.evaluate("keys => chrome.storage.sync.get(keys)", list(prefs)) == prefs
+              finally:
+                  first.close()
+
+              install_files(candidate, installed)
+              second, worker = launch(p.chromium, profile, installed)
+              try:
+                  assert urlsplit(worker.url).netloc == addon_id, "Unpacked extension ID changed"
+                  assert worker.evaluate("chrome.runtime.getManifest().version") == new
+                  restored = worker.evaluate("keys => chrome.storage.sync.get(keys)", list(prefs))
+                  assert restored == prefs, f"Saved settings changed: {restored!r}"
+                  page = second.new_page()
+                  page.goto(f"chrome-extension://{addon_id}/options.html")
+                  expect(page.locator("#paused")).to_be_checked()
+                  expect(page.locator("#mode")).to_have_value("left")
+                  expect(page.locator("#delayValue")).to_have_text("7.5 s")
+                  expect(page.locator("#newPlacement")).to_have_value("smart")
+                  expect(page.locator("#skipGrouped")).to_be_checked()
+              finally:
+                  second.close()
+          print(f"Chromium unpacked upgrade {old} -> {new}: extension ID and saved settings preserved")
+          PY
